@@ -12,6 +12,8 @@ defmodule Streamix.Subtitles.OpenSubtitles do
   fetched from here at most once until the cache expires.
   """
 
+  alias Streamix.Subtitles.Download
+
   @behaviour Streamix.Subtitles.Source
 
   @base "https://api.opensubtitles.com/api/v1"
@@ -63,18 +65,7 @@ defmodule Streamix.Subtitles.OpenSubtitles do
     end
   end
 
-  defp download(url) do
-    case Req.get(url, receive_timeout: @timeout, decode_body: false) do
-      {:ok, %{status: 200, body: body}} when is_binary(body) and byte_size(body) > 0 ->
-        {:ok, body}
-
-      {:ok, %{status: status}} ->
-        {:error, {:download_failed, status}}
-
-      {:error, reason} ->
-        {:error, reason}
-    end
-  end
+  defp download(url), do: Download.fetch(url)
 
   defp first_file_id(%{"attributes" => %{"files" => [%{"file_id" => id} | _]}}), do: id
   defp first_file_id(_), do: nil

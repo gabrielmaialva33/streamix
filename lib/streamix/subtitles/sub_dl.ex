@@ -11,6 +11,8 @@ defmodule Streamix.Subtitles.SubDL do
   good second link in the `Streamix.Subtitles` chain.
   """
 
+  alias Streamix.Subtitles.Download
+
   @behaviour Streamix.Subtitles.Source
 
   @api "https://api.subdl.com/api/v1/subtitles"
@@ -59,18 +61,7 @@ defmodule Streamix.Subtitles.SubDL do
     end
   end
 
-  defp download(url) do
-    case Req.get(url, receive_timeout: @timeout, decode_body: false) do
-      {:ok, %{status: 200, body: body}} when is_binary(body) and byte_size(body) > 0 ->
-        {:ok, body}
-
-      {:ok, %{status: status}} ->
-        {:error, {:download_failed, status}}
-
-      {:error, reason} ->
-        {:error, reason}
-    end
-  end
+  defp download(url), do: Download.fetch(url)
 
   # The ZIP can hold multiple files; take the first `.srt`.
   defp extract_first_srt(zip) do
