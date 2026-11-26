@@ -42,7 +42,7 @@ defmodule StreamixWeb.Api.V1.ImageResizeController do
               errors: [:bad_gateway, :internal_server_error, :service_unavailable]
             )
 
-  alias Streamix.Security.UrlValidator
+  alias Streamix.Security.PinnedHttp
   alias StreamixWeb.Api.V1.Response
   alias StreamixWeb.Helpers.ImageCache
 
@@ -68,20 +68,34 @@ defmodule StreamixWeb.Api.V1.ImageResizeController do
     height = parse_optional_width(params["h"])
     quality = parse_quality(params["q"])
 
-    with :ok <- UrlValidator.validate_url(url),
-         {:ok, bytes, source} <- fetch_or_cache(url, width, height, quality) do
-      :telemetry.execute(
-        [:streamix, :image_resize, :served],
-        %{bytes: byte_size(bytes)},
-        %{source: source, width: width}
-      )
+    case fetch_or_cache(url, width, height, quality) do
+      {:ok, bytes, source} ->
+        :telemetry.execute(
+          [:streamix, :image_resize, :served],
+          %{bytes: byte_size(bytes)},
+          %{source: source, width: width}
+        )
 
-      conn
-      |> put_resp_content_type("image/jpeg")
-      |> put_resp_header("cache-control", "public, max-age=2592000, immutable")
-      |> put_resp_header("x-image-source", Atom.to_string(source))
-      |> send_resp(:ok, bytes)
-    else
+        conn
+        |> put_resp_content_type("image/jpeg")
+        |> put_resp_header("cache-control", "public, max-age=2592000, immutable")
+        |> put_resp_header("x-image-source", Atom.to_string(source))
+        |> send_resp(:ok, bytes)
+
+      {:error, reason} ->
+        resize_error(conn, reason)
+    end
+  end
+
+  def resize(conn, _params) do
+    Response.error(conn, :bad_request, "missing_url", "missing url param")
+  end
+
+  defp resize_error(conn, reason) do
+    case {:error, reason} do
+      {:error, :unsupported_address_family} ->
+        Response.error(conn, :bad_request, "invalid_url", "IPv6-only upstream is not supported")
+
       {:error, :unsafe_url} ->
         Response.error(conn, :bad_request, "invalid_url", "invalid url")
 
@@ -115,10 +129,6 @@ defmodule StreamixWeb.Api.V1.ImageResizeController do
     end
   end
 
-  def resize(conn, _params) do
-    Response.error(conn, :bad_request, "missing_url", "missing url param")
-  end
-
   # --- Private ---
 
   defp fetch_or_cache(url, width, height, quality) do
@@ -140,11 +150,11 @@ defmodule StreamixWeb.Api.V1.ImageResizeController do
   defp fetch_origin(url), do: fetch_origin(url, 0)
 
   defp fetch_origin(url, redirect_count) do
-    with :ok <- UrlValidator.validate_url(url),
-         {:ok, response} <- Req.get(url, origin_request_options()) do
-      handle_origin_response(response, url, redirect_count)
-    else
-      {:error, :unsafe_url} = error ->
+    case PinnedHttp.request([url: url] ++ origin_request_options()) do
+      {:ok, response} ->
+        handle_origin_response(response, url, redirect_count)
+
+      {:error, reason} = error when reason in [:unsafe_url, :unsupported_address_family] ->
         error
 
       {:error, reason} ->
@@ -172,8 +182,7 @@ defmodule StreamixWeb.Api.V1.ImageResizeController do
 
   defp follow_redirect(response, url, redirect_count) do
     with [location | _] <- Req.Response.get_header(response, "location"),
-         {:ok, redirected_url} <- resolve_redirect_url(url, location),
-         :ok <- UrlValidator.validate_url(redirected_url) do
+         {:ok, redirected_url} <- resolve_redirect_url(url, location) do
       fetch_origin(redirected_url, redirect_count + 1)
     else
       {:error, :unsafe_url} = error -> error

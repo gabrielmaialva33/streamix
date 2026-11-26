@@ -87,6 +87,7 @@ defmodule Streamix.Application do
         # Re-pins public DNS resolvers (1.1.1.1, 8.8.8.8) on top of
         # /etc/resolv.conf — see DnsKeeper module doc for why this is
         # needed on the Docker bridge network.
+        Streamix.Security.HttpPools,
         Streamix.DnsKeeper,
         {DNSCluster, query: Application.get_env(:streamix, :dns_cluster_query) || :ignore},
         {Phoenix.PubSub, name: Streamix.PubSub},

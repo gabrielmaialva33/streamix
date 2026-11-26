@@ -239,6 +239,8 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ### Security
 
+- Image resizing and HLS upstream fetches pin authorized IPv4 addresses through bounded HTTP/1 pools, preserving Host/TLS identity and body limits. IPv6-only upstreams fail explicitly; each redirect is authorized separately.
+
 - Client IP and rate-limit buckets now trust only an explicitly configured `TRUSTED_PROXY_CIDRS` chain, parse from the nearest hop and normalize IPv6, including IPv4 peers seen as `::ffff:a.b.c.d` by the `::` listener. The production compose trusts loopback and the `shared_network` gateway (the cloudflared hop), overridable from `.env`; elsewhere the default uses only the socket peer.
 
 - Live upstream recovery logs now use opaque content references instead of provider/content keys.
