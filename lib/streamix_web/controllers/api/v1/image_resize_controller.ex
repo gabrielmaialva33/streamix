@@ -185,7 +185,6 @@ defmodule StreamixWeb.Api.V1.ImageResizeController do
          {:ok, redirected_url} <- resolve_redirect_url(url, location) do
       fetch_origin(redirected_url, redirect_count + 1)
     else
-      {:error, :unsafe_url} = error -> error
       _ -> {:error, {:upstream_status, response.status}}
     end
   end
