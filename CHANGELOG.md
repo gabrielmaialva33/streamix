@@ -276,6 +276,10 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ### Fixed
 
+- Aggregate movie/series browsing can use complete-set canonical snapshots (`CANONICAL_VISIBLE_SNAPSHOTS=true`,
+  opt-in outside tests): late variants no longer replace earlier page representatives, and grouping is deterministic
+  within the visible filtered catalog. Snapshot IDs are bounded in memory and every page rechecks visibility.
+
 - Torrent session lookup ignores terminated owners while the Registry asynchronously removes their keys.
 
 - Active Stripe subscriptions grant paid access only with a confirmed current invoice; explicit trials remain supported. Current mapped item prices win over stale checkout metadata, historical customer events cannot replace the portal customer, and invoice records require stable Stripe identity without losing richer invoice details.

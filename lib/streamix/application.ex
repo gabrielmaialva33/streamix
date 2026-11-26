@@ -88,6 +88,7 @@ defmodule Streamix.Application do
         # /etc/resolv.conf — see DnsKeeper module doc for why this is
         # needed on the Docker bridge network.
         Streamix.Security.HttpPools,
+        Streamix.Iptv.Content.CardSnapshotCache,
         Streamix.DnsKeeper,
         {DNSCluster, query: Application.get_env(:streamix, :dns_cluster_query) || :ignore},
         {Phoenix.PubSub, name: Streamix.PubSub},
