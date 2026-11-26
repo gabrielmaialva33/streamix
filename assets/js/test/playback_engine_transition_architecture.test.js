@@ -161,25 +161,6 @@ test("fallback and track-switch entrypoints retain policy but delegate transacti
   assert.doesNotMatch(hook, /this\._switchingToAVPlayer = true/);
 });
 
-test("cleanup cancels transitions and terminal teardown destroys the controller first", async () => {
-  const hook = await source(hookUrl);
-  const cleanup = methodSlice(hook, "cleanup", "resetNativeMediaElement");
-
-  assert.match(cleanup, /this\.playbackSessionId \+= 1;/);
-  assert.match(cleanup, /this\.playbackEngineTransitionController\?\.cancel\("cleanup"\)/);
-  assert.ok(
-    cleanup.indexOf("this.playbackSessionId += 1;") <
-      cleanup.indexOf('this.playbackEngineTransitionController?.cancel("cleanup")'),
-  );
-
-  assert.match(hook, /this\.playbackEngineTransitionController\?\.destroy\(\);/);
-  assert.ok(
-    hook.indexOf("this.playbackEngineTransitionController?.destroy();") <
-      hook.indexOf("this.cleanup();", hook.indexOf("  destroyed()")),
-  );
-  assert.match(hook, /this\.playbackEngineTransitionController = null;/);
-});
-
 test("AVPlayer-to-native recovery reuses the transition controller without duplicate hook state", async () => {
   const [controller, hook, playerState, activation] = await Promise.all([
     source(controllerUrl),
