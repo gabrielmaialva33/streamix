@@ -68,7 +68,7 @@ defmodule StreamixWeb.E2E.TorrentSubtitleTracerTest do
     %{rqbit: server}
   end
 
-  test "opens a ready torrent and exposes shifted external subtitles", %{conn: session} do
+  test "opens a ready torrent and exposes shifted external subtitles", %{session: session} do
     user = admin_user_fixture()
 
     {:ok, user} =
@@ -95,7 +95,7 @@ defmodule StreamixWeb.E2E.TorrentSubtitleTracerTest do
     |> log_in(user)
     |> install_media_stub()
     |> visit(~p"/watch/torrent/#{stream.id}?return_to=/torrent")
-    |> assert_has("#video-player-container", timeout: 8_000)
+    |> assert_has(by_css("#video-player-container"), timeout: 8_000)
     |> assert_tracer_state()
   end
 

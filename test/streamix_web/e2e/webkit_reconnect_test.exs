@@ -42,8 +42,8 @@ defmodule StreamixWeb.E2E.WebKitReconnectTest do
   end
 
   describe "LiveView reconnect on WebKit" do
-    test "reconnects after visibilitychange hidden→visible", %{conn: conn} do
-      conn
+    test "reconnects after visibilitychange hidden→visible", %{session: session} do
+      session
       |> login(user_fixture())
       |> run_js("""
       Object.defineProperty(document, 'visibilityState', {value: 'hidden', configurable: true});
@@ -54,8 +54,8 @@ defmodule StreamixWeb.E2E.WebKitReconnectTest do
       |> assert_connected()
     end
 
-    test "reconnects after simulated bfcache pageshow", %{conn: conn} do
-      conn
+    test "reconnects after simulated bfcache pageshow", %{session: session} do
+      session
       |> login(user_fixture())
       |> run_js("""
       window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted: true}));
@@ -63,8 +63,8 @@ defmodule StreamixWeb.E2E.WebKitReconnectTest do
       |> assert_connected()
     end
 
-    test "reconnects after offline→online cycle", %{conn: conn} do
-      conn
+    test "reconnects after offline→online cycle", %{session: session} do
+      session
       |> login(user_fixture())
       |> run_js("""
       window.dispatchEvent(new Event('offline'));
@@ -78,14 +78,14 @@ defmodule StreamixWeb.E2E.WebKitReconnectTest do
     session
     |> log_in(user)
     |> visit(~p"/browse/movies")
-    |> assert_has("#movies")
+    |> assert_has(by_css("#movies"))
   end
 
   # Wait for LiveView to be connected via the `.phx-connected` DOM class.
   # More reliable than `window.liveSocket.isConnected()` because a reconnect
   # may trigger a controller-change reload that destroys the JS context.
   defp assert_connected(session) do
-    assert_has(session, "body .phx-connected")
+    assert_has(session, by_css("body .phx-connected"))
   end
 
   defp run_js(session, script) do

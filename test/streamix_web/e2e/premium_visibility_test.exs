@@ -53,33 +53,33 @@ defmodule StreamixWeb.E2E.PremiumVisibilityTest do
   end
 
   describe "/browse/movies" do
-    test "free user sees premium CTA and badge", %{conn: conn} do
+    test "free user sees premium CTA and badge", %{session: session} do
       user = user_fixture()
 
-      conn
+      session
       |> login(user)
-      |> assert_has("#browse-premium-cta")
-      |> assert_has("[data-premium-badge]")
+      |> assert_has(by_css("#browse-premium-cta"))
+      |> assert_has(by_css("[data-premium-badge]"))
     end
 
-    test "admin does not see premium CTA nor badge", %{conn: conn} do
+    test "admin does not see premium CTA nor badge", %{session: session} do
       admin = admin_user_fixture()
 
-      conn
+      session
       |> login(admin)
-      |> refute_has("#browse-premium-cta")
-      |> refute_has("[data-premium-badge]")
+      |> refute_has(by_css("#browse-premium-cta"))
+      |> refute_has(by_css("[data-premium-badge]"))
     end
 
-    test "subscribed user does not see premium CTA nor badge", %{conn: conn} do
+    test "subscribed user does not see premium CTA nor badge", %{session: session} do
       user = user_fixture()
       plan = plan_fixture()
       _sub = create_subscription!(user, plan)
 
-      conn
+      session
       |> login(user)
-      |> refute_has("#browse-premium-cta")
-      |> refute_has("[data-premium-badge]")
+      |> refute_has(by_css("#browse-premium-cta"))
+      |> refute_has(by_css("[data-premium-badge]"))
     end
   end
 
@@ -90,7 +90,7 @@ defmodule StreamixWeb.E2E.PremiumVisibilityTest do
     session
     |> log_in(user)
     |> visit(~p"/browse/movies")
-    |> assert_has("#movies")
+    |> assert_has(by_css("#movies"))
   end
 
   defp plan_fixture(attrs \\ %{}) do

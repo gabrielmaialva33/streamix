@@ -20,7 +20,6 @@ defmodule StreamixWeb.E2E.WatchPartySyncTest do
   import Streamix.AccountsFixtures
   import Streamix.IptvFixtures
 
-  alias Fluffy.{Expect, Locator}
   alias Streamix.{Billing, Repo}
   alias Streamix.WatchParty.{Room, RoomServer}
 
@@ -36,7 +35,7 @@ defmodule StreamixWeb.E2E.WatchPartySyncTest do
   end
 
   test "host commands synchronize a locked viewer and host buffering pauses the room", context do
-    host_session = context.conn
+    host_session = context.session
     guest_session = start_session(:playwright)
     host = user_fixture()
     guest = user_fixture()
@@ -75,14 +74,14 @@ defmodule StreamixWeb.E2E.WatchPartySyncTest do
       |> log_in(host)
       |> install_media_probe()
       |> visit(~p"/party/#{room.invite_code}/watch")
-      |> assert_has("#video-player-container")
+      |> assert_has(by_css("#video-player-container"))
 
     guest_session =
       guest_session
       |> log_in(guest)
       |> install_media_probe()
       |> visit(~p"/party/#{room.invite_code}/watch")
-      |> assert_has("#video-player-container")
+      |> assert_has(by_css("#video-player-container"))
 
     wait_for_playback_bridge(host_session)
     wait_for_playback_bridge(guest_session)
@@ -105,27 +104,20 @@ defmodule StreamixWeb.E2E.WatchPartySyncTest do
 
     Phoenix.PubSub.subscribe(Streamix.PubSub, Streamix.WatchParty.topic(room.id))
 
-    status =
-      "#watch-party-sync-status [data-sync-status-text]"
-      |> Locator.by_css()
-      |> Locator.filter(visible: true)
+    status = by_css("#watch-party-sync-status [data-sync-status-text]") |> filter(visible: true)
 
     host_buffering(host_session, true)
     assert_receive {:sync_command, %{host_buffering: true}}, 5_000
     wait_for_playback(guest_session, true, 33)
 
-    Expect.expect(guest_session, Expect.to_have_text(status, "Aguardando o buffer"),
-      timeout: 8_000
-    )
+    assert(guest_session, text(status, "Aguardando o buffer"), timeout: 8_000)
 
     host_buffering(host_session, false)
     wait_for_playback(guest_session, false, 33)
 
     visit(host_session, ~p"/")
 
-    Expect.expect(
-      guest_session,
-      Expect.to_have_text(status, "Anfitrião desconectado — aguardando retorno"),
+    assert(guest_session, text(status, "Anfitrião desconectado — aguardando retorno"),
       timeout: 8_000
     )
 
@@ -323,23 +315,11 @@ defmodule StreamixWeb.E2E.WatchPartySyncTest do
   end
 
   defp assert_viewer_transport_locked(session) do
-    state =
-      Fluffy.Playwright.evaluate(session, """
-      () => ({
-        playDisabled: document.getElementById("play-pause-btn")?.disabled === true,
-        speedDisabled: document.getElementById("speed-btn")?.disabled === true,
-        progressDisabled:
-          document.getElementById("progress-container")?.getAttribute("aria-disabled") === "true",
-        role: document.getElementById("video-player-container")?.dataset.partyRole
-      })
-      """)
-
-    assert state == %{
-             "playDisabled" => true,
-             "progressDisabled" => true,
-             "role" => "viewer",
-             "speedDisabled" => true
-           }
+    session
+    |> assert(attribute(by_css("#video-player-container"), "data-party-role", "viewer"))
+    |> assert(disabled(by_css("#play-pause-btn")))
+    |> assert(disabled(by_css("#speed-btn")))
+    |> assert(attribute(by_css("#progress-container"), "aria-disabled", "true"))
   end
 
   defp host_pause_seek_play(session, position) do

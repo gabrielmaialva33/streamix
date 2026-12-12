@@ -6,7 +6,7 @@ defmodule StreamixWeb.E2E.GuideMarkerTest do
   import Streamix.AccountsFixtures
   import Streamix.IptvFixtures
 
-  setup %{conn: session} do
+  setup %{session: session} do
     user = user_fixture()
     provider = provider_fixture(user)
     channel_fixture(provider, %{epg_channel_id: "marker-fixture", name: "Canal Notícias"})
@@ -19,15 +19,15 @@ defmodule StreamixWeb.E2E.GuideMarkerTest do
       end_time: DateTime.add(now, 120, :minute)
     })
 
-    %{conn: log_in(session, user)}
+    %{session: log_in(session, user)}
   end
 
   @tag Playwright.Test.use(viewport: %{width: 1440, height: 1000})
-  test "desktop now line runs behind the programmes, never over their text", %{conn: session} do
+  test "desktop now line runs behind the programmes, never over their text", %{session: session} do
     session =
       session
       |> visit("/guide")
-      |> assert_has("[data-current-program=true]")
+      |> assert_has(by_css("[data-current-program=true]"))
 
     Fluffy.Playwright.screenshot(session,
       path: "screenshots/guide-marker-1440.png",
@@ -67,12 +67,12 @@ defmodule StreamixWeb.E2E.GuideMarkerTest do
 
   @tag Playwright.Test.use(viewport: %{width: 390, height: 844})
   test "phone keeps compact scrolling programme cards without the desktop marker", %{
-    conn: session
+    session: session
   } do
     session =
       session
       |> visit("/guide")
-      |> assert_has("[data-current-program=true]")
+      |> assert_has(by_css("[data-current-program=true]"))
 
     Fluffy.Playwright.screenshot(session,
       path: "screenshots/guide-marker-390.png",

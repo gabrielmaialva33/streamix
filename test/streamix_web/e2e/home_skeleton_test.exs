@@ -67,41 +67,39 @@ defmodule StreamixWeb.E2E.HomeSkeletonTest do
   end
 
   describe "progressive HomeLive" do
-    test "renders its shell immediately and resolves every shelf group", %{conn: conn} do
-      conn
+    test "renders its shell immediately and resolves every shelf group", %{session: session} do
+      shell = by_css("#home-progressive-shell")
+
+      session
       |> log_in(user_fixture())
       |> visit(~p"/")
-      |> assert_has("#home-progressive-shell")
-      |> assert_has("#home-premium-cta")
-      |> assert_has("#home-progressive-shell[data-home-catalog-state='false']", timeout: 10_000)
-      |> assert_has("#home-progressive-shell[data-home-personalization-state='false']",
-        timeout: 10_000
-      )
-      |> assert_has("#home-progressive-shell[data-home-library-state='false']", timeout: 10_000)
-      |> assert_has("#home-progressive-shell[data-home-annotations-state='false']",
-        timeout: 10_000
-      )
-      |> assert_has("#home-progressive-shell[aria-busy='false']")
-      |> refute_has(~s|[data-loading-home="true"]|)
+      |> assert_has(shell)
+      |> assert_has(by_css("#home-premium-cta"))
+      |> assert(attribute(shell, "data-home-catalog-state", "false"), timeout: 10_000)
+      |> assert(attribute(shell, "data-home-personalization-state", "false"), timeout: 10_000)
+      |> assert(attribute(shell, "data-home-library-state", "false"), timeout: 10_000)
+      |> assert(attribute(shell, "data-home-annotations-state", "false"), timeout: 10_000)
+      |> assert(attribute(shell, "aria-busy", "false"))
+      |> refute_has(by_css(~s|[data-loading-home="true"]|))
     end
   end
 
   @tag Playwright.Test.use(@compact_mobile_opts)
-  test "compact mobile catalog stays readable at 360px", %{conn: conn} do
-    assert_mobile_catalog(conn, 360)
+  test "compact mobile catalog stays readable at 360px", %{session: session} do
+    assert_mobile_catalog(session, 360)
   end
 
   @tag Playwright.Test.use(@mobile_opts)
-  test "standard mobile catalog stays readable at 390px", %{conn: conn} do
-    assert_mobile_catalog(conn, 390)
+  test "standard mobile catalog stays readable at 390px", %{session: session} do
+    assert_mobile_catalog(session, 390)
   end
 
   @tag Playwright.Test.use(@large_mobile_opts)
-  test "large mobile catalog stays readable at 430px", %{conn: conn} do
-    assert_mobile_catalog(conn, 430)
+  test "large mobile catalog stays readable at 430px", %{session: session} do
+    assert_mobile_catalog(session, 430)
   end
 
-  defp assert_mobile_catalog(conn, viewport_width) do
+  defp assert_mobile_catalog(session, viewport_width) do
     user = user_fixture()
     provider = provider_fixture(user, %{is_active: true})
 
@@ -116,13 +114,13 @@ defmodule StreamixWeb.E2E.HomeSkeletonTest do
       channel_fixture(provider, %{name: "Canal esportivo mobile #{index}"})
     end
 
-    conn
+    session
     |> log_in(user)
     |> visit(~p"/providers/#{provider.id}/movies")
-    |> assert_has("#movies .catalog-stream-item")
+    |> assert_has(by_css("#movies .catalog-stream-item"))
     |> assert_compact_poster_grid(viewport_width)
     |> visit(~p"/providers/#{provider.id}")
-    |> assert_has("#channels .catalog-stream-item")
+    |> assert_has(by_css("#channels .catalog-stream-item"))
     |> assert_compact_live_grid(viewport_width)
   end
 

@@ -38,7 +38,7 @@ defmodule StreamixWeb.E2E.LiveMpegtsPlaybackTest do
 
   @tag fixture: :h264
   test "plays deterministic H.264/AAC MPEG-TS through the real player", context do
-    context.conn
+    context.session
     |> open_live_fixture(context)
     |> assert_mpegts_playing()
   end
@@ -46,7 +46,7 @@ defmodule StreamixWeb.E2E.LiveMpegtsPlaybackTest do
   if @playwright_browser == :firefox do
     @tag fixture: :h264, mse_fault: true
     test "bounds incompatible MSE recovery before a stable AVPlayer fallback", context do
-      context.conn
+      context.session
       |> open_live_fixture(context)
       |> assert_firefox_avplayer_fallback()
     end
@@ -83,7 +83,7 @@ defmodule StreamixWeb.E2E.LiveMpegtsPlaybackTest do
       |> log_in(user)
       |> install_player_environment()
       |> visit(~p"/watch/live_channel/#{channel.id}")
-      |> assert_has("#video-player-container")
+      |> assert_has(by_css("#video-player-container"))
       |> activate_media_url(media_url, Map.get(context, :mse_fault, false))
 
     assert_receive {:playwright_media_request, "GET", _range}, 5_000

@@ -40,7 +40,7 @@ defmodule StreamixWeb.E2E.PlayerLifecycleTest do
   end
 
   test "resumes VOD before play and keeps the gesture chrome on iOS WebKit", %{
-    conn: session,
+    session: session,
     media_origin: media_origin
   } do
     user = user_fixture()
@@ -51,7 +51,7 @@ defmodule StreamixWeb.E2E.PlayerLifecycleTest do
     |> log_in(user)
     |> install_media_probe(user, movie.id)
     |> visit(~p"/watch/movie/#{movie.id}")
-    |> assert_has("#video-player-container")
+    |> assert_has(by_css("#video-player-container"))
     |> assert_player_resumed_once()
   end
 
@@ -66,7 +66,7 @@ defmodule StreamixWeb.E2E.PlayerLifecycleTest do
 
   @tag Playwright.Test.use(@mobile_portrait_opts)
   test "keeps touch controls reachable in iPhone portrait", %{
-    conn: session,
+    session: session,
     media_origin: media_origin
   } do
     session
@@ -76,7 +76,7 @@ defmodule StreamixWeb.E2E.PlayerLifecycleTest do
 
   @tag Playwright.Test.use(@mobile_portrait_opts)
   test "keeps the screen awake only while portrait playback is active", %{
-    conn: session,
+    session: session,
     media_origin: media_origin
   } do
     session
@@ -95,7 +95,7 @@ defmodule StreamixWeb.E2E.PlayerLifecycleTest do
 
   @tag Playwright.Test.use(@mobile_landscape_opts)
   test "keeps touch controls reachable in iPhone landscape", %{
-    conn: session,
+    session: session,
     media_origin: media_origin
   } do
     session
@@ -112,7 +112,7 @@ defmodule StreamixWeb.E2E.PlayerLifecycleTest do
     |> log_in(user)
     |> install_media_probe(user, movie.id)
     |> visit(~p"/watch/movie/#{movie.id}")
-    |> assert_has("#video-player-container")
+    |> assert_has(by_css("#video-player-container"))
   end
 
   defp install_media_probe(session, user, content_id) do

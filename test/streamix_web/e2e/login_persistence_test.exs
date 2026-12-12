@@ -32,11 +32,11 @@ defmodule StreamixWeb.E2E.LoginPersistenceTest do
 
   @tag Playwright.Test.use(@mobile_context_opts)
   test "keeps persistent login selected while the password manager fills credentials", %{
-    conn: session
+    session: session
   } do
     session
     |> visit(~p"/login")
-    |> assert_has("#user_remember_me:checked")
+    |> assert(checked(by_css("#user_remember_me")))
     |> assert_autofill_safe_login()
   end
 
