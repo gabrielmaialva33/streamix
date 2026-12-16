@@ -295,6 +295,14 @@ defmodule StreamixWeb.E2E.PlayerLifecycleTest do
         }
       });
 
+      // A zero width means "no picture" and moves the player to AVPlayer.
+      Object.defineProperty(HTMLVideoElement.prototype, "videoWidth", {
+        configurable: true,
+        get() {
+          return 1280;
+        }
+      });
+
       Object.defineProperty(HTMLMediaElement.prototype, "paused", {
         configurable: true,
         get() {
