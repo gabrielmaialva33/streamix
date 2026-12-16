@@ -95,7 +95,7 @@ defmodule Streamix.MixProject do
       {:saxy, "~> 1.6"},
       # Image resize proxy — libvips bindings. Runtime needs `libvips42`
       # installed on the host/container (see Dockerfile).
-      {:image, "~> 0.65"},
+      {:image, "~> 1.0"},
       {:mint, "~> 1.6"},
       {:castore, "~> 1.0"},
       {:hammer, "~> 7.0"},
