@@ -98,6 +98,9 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ### Changed
 
+- The compose files move to TimescaleDB 2.32.3-pg17, Redis 8.12.2 and Qdrant v1.20.3. Running services keep their current
+  image until each one is recreated by hand.
+
 - The release turns off BEAM scheduler busy-waiting (`+sbwt none +sbwtdcpu none +sbwtdio none`, overridable via
   `ELIXIR_ERL_OPTIONS`): on the shared VPS an idle node spent ~10% of a core spinning.
 - The postgres image moves to TimescaleDB 2.32.1-pg17 and rabbitmq to 4.4.1-management-alpine in both compose files.
