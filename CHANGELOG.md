@@ -239,6 +239,9 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ### Security
 
+- Phoenix, LiveView, Mint, Postgrex, Decimal, HPAX and YamlElixir move to the releases that fix the advisories published
+  in December 2026.
+
 - OpenSubtitles and SubDL downloads validate and pin every redirect destination and cap compressed/downloaded bodies at 32 MiB.
 
 - Image resizing and HLS upstream fetches pin authorized IPv4 addresses through bounded HTTP/1 pools, preserving Host/TLS identity and body limits. IPv6-only upstreams fail explicitly; each redirect is authorized separately.
