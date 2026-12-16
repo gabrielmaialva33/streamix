@@ -77,30 +77,10 @@ defmodule Streamix.Security.UrlValidator do
         {:ok, [ip]}
 
       {:error, _} ->
-        resolve_authorized_addresses(host, opts)
+        # Only an address returned here is ever dialed, so a family that failed
+        # to resolve cannot widen the target: it is ignored, not fatal.
+        {:ok, resolve_all_addresses(host, opts)}
     end
-  end
-
-  defp resolve_authorized_addresses(host, opts) do
-    resolver = Keyword.get(opts, :resolver, &default_resolver/3)
-    timeout = resolve_timeout_ms()
-
-    results =
-      Task.async_stream(
-        [:inet, :inet6],
-        fn family ->
-          resolver.(String.to_charlist(host), family, timeout)
-        end,
-        max_concurrency: 2,
-        timeout: timeout + 500,
-        on_timeout: :kill_task
-      )
-
-    Enum.reduce_while(results, {:ok, []}, fn
-      {:ok, {:ok, ips}}, {:ok, acc} when is_list(ips) -> {:cont, {:ok, acc ++ ips}}
-      {:ok, {:error, :nxdomain}}, acc -> {:cont, acc}
-      _, _ -> {:halt, {:error, :unsafe_url}}
-    end)
   end
 
   defp authorize_addresses([], _), do: {:error, :unsafe_url}

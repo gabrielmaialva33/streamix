@@ -276,6 +276,9 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ### Fixed
 
+- Playlist and image fetches share up to 32 connections per address, so a provider's full fetch allowance no longer queues
+  behind 4, and a failed IPv6 lookup no longer refuses a host whose IPv4 address is authorized.
+
 - Aggregate movie/series browsing can use complete-set canonical snapshots (`CANONICAL_VISIBLE_SNAPSHOTS=true`,
   opt-in outside tests): late variants no longer replace earlier page representatives, and grouping is deterministic
   within the visible filtered catalog. Snapshot IDs are bounded in memory and every page rechecks visibility.

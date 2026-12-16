@@ -24,13 +24,23 @@ defmodule Streamix.Security.PinnedHttpTest do
     assert {:error, :unsafe_url} =
              UrlValidator.authorize_url("https://fixture.invalid/a", resolver: mixed)
 
-    timeout = fn
+    private_v6 = fn
+      _, :inet, _ -> {:ok, [{93, 184, 216, 34}]}
+      _, :inet6, _ -> {:ok, [{0, 0, 0, 0, 0, 0, 0, 1}]}
+    end
+
+    assert {:error, :unsafe_url} =
+             UrlValidator.authorize_url("https://fixture.invalid/a", resolver: private_v6)
+  end
+
+  test "a failed IPv6 lookup does not refuse a host whose IPv4 is authorized" do
+    resolver = fn
       _, :inet, _ -> {:ok, [{93, 184, 216, 34}]}
       _, :inet6, _ -> {:error, :timeout}
     end
 
-    assert {:error, :unsafe_url} =
-             UrlValidator.authorize_url("https://fixture.invalid/a", resolver: timeout)
+    assert {:ok, %{ip: {93, 184, 216, 34}}} =
+             UrlValidator.authorize_url("https://v6-timeout.invalid/a", resolver: resolver)
   end
 
   test "mapped addresses and unsupported IPv6 cannot fall back to DNS" do
@@ -53,6 +63,43 @@ defmodule Streamix.Security.PinnedHttpTest do
 
     assert {:error, :unsafe_url} =
              PinnedHttp.request(url: "http://127.0.0.1/private", plug: {Req.Test, __MODULE__})
+  end
+
+  defmodule Barrier do
+    def init(parent), do: parent
+
+    def call(conn, parent) do
+      send(parent, {:arrived, self()})
+
+      receive do
+        :release -> Plug.Conn.send_resp(conn, 200, "segment")
+      end
+    end
+  end
+
+  test "one destination serves a provider's full fetch lease cap at once" do
+    server =
+      start_supervised!(
+        {Bandit, plug: {Barrier, self()}, port: 0, ip: {127, 0, 0, 1}, startup_log: false}
+      )
+
+    {:ok, {_, port}} = ThousandIsland.listener_info(server)
+    url = "http://127.0.0.1:#{port}/segment"
+
+    requests =
+      for _ <- 1..16 do
+        Task.async(fn -> PinnedHttp.request([url: url], allow_private_network: true) end)
+      end
+
+    # All sixteen are in flight together: none waits for another to finish.
+    handlers =
+      for _ <- 1..16 do
+        assert_receive {:arrived, handler}, 4_000
+        handler
+      end
+
+    Enum.each(handlers, &send(&1, :release))
+    assert Enum.all?(Task.await_many(requests), &match?({:ok, %{status: 200}}, &1))
   end
 
   test "one DNS result connects to a numeric peer while callbacks and Host retain the original URL" do

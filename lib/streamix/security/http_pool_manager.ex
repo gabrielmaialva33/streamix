@@ -5,6 +5,12 @@ defmodule Streamix.Security.HttpPoolManager do
   @idle_ms 30_000
   @limit 64
 
+  # Every viewer of one provider shares its destination, so a pool stays above
+  # the per-provider HLS fetch lease cap (16) plus prefetches. Connections open
+  # lazily: this is a ceiling, not a reservation.
+  @pool_size 32
+  @conn_idle_ms 30_000
+
   def start_link(opts),
     do: GenServer.start_link(__MODULE__, opts, name: Keyword.get(opts, :name, __MODULE__))
 
@@ -100,9 +106,10 @@ defmodule Streamix.Security.HttpPoolManager do
       {Finch.Pool,
        finch: state.finch,
        pool: pool,
-       size: 4,
+       size: @pool_size,
        count: 1,
        protocols: [:http1],
+       conn_max_idle_time: @conn_idle_ms,
        conn_opts: [hostname: target.host, transport_opts: transport]}
 
     case DynamicSupervisor.start_child(state.supervisor, child) do
