@@ -7,6 +7,7 @@ import {
   detectQualityCodec,
   qualityVideoCodec,
 } from "../media/quality_probe.js";
+import { resolveStreamType } from "../media/stream_loader.js";
 import { FeatureFlags, getStreamingConfig } from "../media/streaming_config.js";
 import { createAspectRatioController } from "../player/aspect_ratio_controller.js";
 import { usesNativeAudioControls } from "../player/audio_controller.js";
@@ -859,7 +860,10 @@ const VideoPlayer = {
 
   async prepareMediaCapabilityProfile() {
     try {
-      const configuration = configurationFromPlayerElement(this.el, this.currentStreamType);
+      // The first probe runs before initPlayer() has set currentStreamType.
+      const streamType =
+        this.currentStreamType ?? resolveStreamType(this.el.dataset.streamType, this.streamUrl);
+      const configuration = configurationFromPlayerElement(this.el, streamType);
 
       this.mediaCapabilityProfile = await probeMediaCapability({
         configuration,

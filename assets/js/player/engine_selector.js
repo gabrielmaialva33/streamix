@@ -20,6 +20,8 @@ import { ENGINE_SELECTION } from "./engine_contract.js";
 // Extracted from `assets/js/hooks/video_player.js` so browser policy and
 // fallback ordering remain explicit and independently testable.
 
+const NON_NATIVE_CONTAINERS = new Set(["mkv", "avi", "wmv", "mpg", "mpeg"]);
+
 /**
  * @typedef {Object} EngineSelectorCtx
  * @property {string}  streamType              - e.g. "hls" | "ts" | "xtream" | "flv" | "mp4" | "mkv" | ...
@@ -62,7 +64,6 @@ export function selectEngine(ctx) {
     mediaCapability = null,
   } = ctx;
   const avoidNative = mediaCapability?.avoidNative === true;
-  const preferNativeByCapability = mediaCapability?.preferNative === true;
 
   const hlsJs = !!capabilities.hlsJs;
   const mpegts = !!capabilities.mpegts;
@@ -77,7 +78,7 @@ export function selectEngine(ctx) {
   // A stale AVPlayer recommendation must not bypass native HLS on Apple
   // or MSE/hls.js everywhere else.
   if (streamType === "hls" || streamType === "m3u8") {
-    if ((preferNativeHls || preferNativeByCapability) && nativeHls && !avoidNative) {
+    if (preferNativeHls && nativeHls && !avoidNative) {
       return ENGINE_SELECTION.NATIVE;
     }
     if (hlsJs) return ENGINE_SELECTION.HLS_JS;
@@ -119,8 +120,12 @@ export function selectEngine(ctx) {
     return ENGINE_SELECTION.H265WEB;
   }
 
-  // Device Codec Memory recommendation (Netflix pattern).
-  if (canTryAVPlayer && recommendedPlayer === "avplayer") {
+  // Device Codec Memory recommendation (Netflix pattern). It is scoped to a
+  // provider and container, not to a title: on Xtream MP4, which is H.264 + AAC
+  // with a few exceptions, one HEVC title would move the whole catalog to the
+  // slow engine. Those titles still reach AVPlayer through the native fallback.
+  const isXtreamMp4 = sourceType === "xtream" && streamType === "mp4";
+  if (canTryAVPlayer && recommendedPlayer === "avplayer" && (!isXtreamMp4 || avoidNative)) {
     return ENGINE_SELECTION.AVPLAYER;
   }
 
@@ -129,10 +134,10 @@ export function selectEngine(ctx) {
     return ENGINE_SELECTION.AVPLAYER;
   }
 
-  // GIndex often serves Matroska/HEVC releases through signed download.aspx URLs.
-  // Native <video> handles some MP4 variants well, but MKV needs AVPlayer's
-  // demuxer/decoder path or the browser mistakes valid media for unsupported MP4.
-  if (canTryAVPlayer && sourceType === "gindex" && streamType === "mkv") {
+  // Containers <video> cannot be trusted with: MKV releases usually carry
+  // AC3/EAC3/DTS, and no browser demuxes the others. The capability probe asks
+  // about MP4, so its answer says nothing about them.
+  if (canTryAVPlayer && NON_NATIVE_CONTAINERS.has(streamType)) {
     return ENGINE_SELECTION.AVPLAYER;
   }
 
@@ -153,7 +158,7 @@ export function selectEngine(ctx) {
 
     default:
       // Mixed/unknown follows the same explicit Apple-native policy.
-      if ((preferNativeHls || preferNativeByCapability) && nativeHls && !avoidNative) {
+      if (preferNativeHls && nativeHls && !avoidNative) {
         return ENGINE_SELECTION.NATIVE;
       }
       if (hlsJs) return ENGINE_SELECTION.HLS_JS;

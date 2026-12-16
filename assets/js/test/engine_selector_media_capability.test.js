@@ -30,11 +30,11 @@ function context(overrides = {}) {
   };
 }
 
-test("Media Capabilities can prefer native HLS on an efficient device", () => {
+test("an efficient device keeps hls.js outside Apple: the probe is about MP4, not HLS", () => {
   const selected = selectEngine(
     context({
       streamType: "hls",
-      capabilities: { nativeHls: true },
+      capabilities: { nativeHls: true, hlsJs: true },
       mediaCapability: {
         preferNative: true,
         avoidNative: false,
@@ -42,7 +42,7 @@ test("Media Capabilities can prefer native HLS on an efficient device", () => {
     }),
   );
 
-  assert.equal(selected, ENGINE_SELECTION.NATIVE);
+  assert.equal(selected, ENGINE_SELECTION.HLS_JS);
 });
 
 test("a non-smooth native profile keeps HLS on hls.js", () => {
@@ -72,6 +72,27 @@ test("a risky native MP4 profile selects AVPlayer when available", () => {
   );
 
   assert.equal(selected, ENGINE_SELECTION.AVPLAYER);
+});
+
+test("a supported H.264 answer does not send MKV or AVI to <video>", () => {
+  for (const streamType of ["mkv", "avi"]) {
+    const selected = selectEngine(
+      context({ streamType, sourceType: "xtream", mediaCapability: { avoidNative: false } }),
+    );
+    assert.equal(selected, ENGINE_SELECTION.AVPLAYER, streamType);
+  }
+});
+
+test("a remembered AVPlayer does not slow down Xtream MP4 the browser can play", () => {
+  const remembered = { sourceType: "xtream", recommendedPlayer: "avplayer" };
+  assert.equal(
+    selectEngine(context({ ...remembered, mediaCapability: { avoidNative: false } })),
+    ENGINE_SELECTION.NATIVE,
+  );
+  assert.equal(
+    selectEngine(context({ ...remembered, mediaCapability: { avoidNative: true } })),
+    ENGINE_SELECTION.AVPLAYER,
+  );
 });
 
 test("GIndex avoids native playback when capability probing rejects it", () => {

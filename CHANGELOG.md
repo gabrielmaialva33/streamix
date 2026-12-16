@@ -276,6 +276,11 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ### Fixed
 
+- MP4 movies and episodes start in the browser's own player again. The codec question listed video and audio together,
+  which Chrome answers with "not supported", so ordinary H.264 + AAC files went to the slower WASM engine; what each
+  browser had learned from that is discarded once. A file that opens without a picture (HEVC or MPEG-4 in Chrome)
+  moves to the WASM engine at the saved position instead of playing sound over black.
+
 - A movie whose upstream connection drops mid-transfer continues at the right byte. The proxy counted from the start of
   the file, not from the range the player had asked for, and could splice in another part of it; it now keeps the
   original range, and stops when the upstream answers with a different offset or file size.

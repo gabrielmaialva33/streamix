@@ -276,6 +276,30 @@ test("native playing starts buffer monitoring but cannot teach provider memory b
   assert.deepEqual(calls.successes, []);
 });
 
+test("a file that opens without a picture moves to AVPlayer at the saved position", () => {
+  const { activation, calls, request, video } = createHarness({ state: { resumeTime: 42 } });
+
+  activation.activate(request());
+  video.videoWidth = 0;
+  video.dispatchEvent(new Event("loadedmetadata"));
+
+  assert.equal(calls.tryAVPlayer, 1);
+  assert.equal(video.currentTime, 42);
+});
+
+test("a file with a picture, and one AVPlayer already tried, stay on native", () => {
+  for (const [videoWidth, avPlayerAttempted] of [
+    [1920, false],
+    [0, true],
+  ]) {
+    const { activation, calls, request, video } = createHarness({ state: { avPlayerAttempted } });
+    activation.activate(request());
+    video.videoWidth = videoWidth;
+    video.dispatchEvent(new Event("loadedmetadata"));
+    assert.equal(calls.tryAVPlayer, 0);
+  }
+});
+
 test("live content never creates a buffer manager and a paused element records no success", async () => {
   const { activation, calls, request, state, timerApi, video } = createHarness({
     state: { contentType: "live", streamType: "ts" },
