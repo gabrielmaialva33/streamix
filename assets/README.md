@@ -114,3 +114,17 @@ contract require the HEEx-to-parser test in `player_components_test.exs`.
 15. Remover export/selector somente após conferir consumidores, dinâmicos e contratos; documentar exceções deliberadas em vez de manter código especulativo.
 
 Player storage uses `data-storage-scope` (an opaque account namespace), `data-entity-type` and the content ID. Transport `live`/`vod` is not a catalog identity. Legacy unscoped positions/tracks are intentionally discarded.
+
+### Real player graph tests
+
+`player_startup_integration.test.js` imports the production hook normally, including
+its composition and session lifecycle. `test/support/player_browser.js` supplies
+browser globals, storage, click intent and a deterministic clock; it does not
+rewrite imports or replace recovery/presentation/preferences classes.
+
+`player_composition_integration.test.js` replaces the old textual cleanup-order
+check: removing session invalidation, reversing destroy/cleanup or removing the
+composition spread must fail through observable behavior. Formatting a method
+signature alone must pass. The remaining `player_hook_source.js` consumers are
+legacy structural checks awaiting their own behavioral replacement; they do not
+establish wiring or browser correctness.

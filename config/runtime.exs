@@ -1056,3 +1056,12 @@ if config_env() == :prod do
   #
   # See https://hexdocs.pm/swoosh/Swoosh.html#module-installation for details.
 end
+
+# Roll out complete-set canonical browsing explicitly; tests exercise the new path.
+config :streamix,
+       :canonical_visible_snapshots,
+       RuntimeConfig.boolean!(
+         "CANONICAL_VISIBLE_SNAPSHOTS",
+         get_env.("CANONICAL_VISIBLE_SNAPSHOTS"),
+         config_env() == :test
+       )

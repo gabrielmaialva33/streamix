@@ -11,18 +11,17 @@ defmodule Streamix.Iptv.Streaming.VodProxy.Headers do
     last-modified etag
   )
 
-  @spec request(Conn.t(), non_neg_integer()) :: [{String.t(), String.t()}]
-  def request(conn, bytes_sent) do
+  @doc "Upstream request headers. `resume_range` replaces the player's own `Range`."
+  @spec request(Conn.t(), String.t() | nil) :: [{String.t(), String.t()}]
+  def request(conn, resume_range \\ nil) do
     base = [
       {"user-agent", UpstreamPolicy.user_agent()},
       {"accept", "*/*"},
       {"connection", "close"}
     ]
 
-    range_override? = bytes_sent > 0
-
     forwardable =
-      if range_override?,
+      if resume_range,
         do: @forwardable_request_headers -- ["range"],
         else: @forwardable_request_headers
 
@@ -34,36 +33,29 @@ defmodule Streamix.Iptv.Streaming.VodProxy.Headers do
         end
       end)
 
-    if range_override? do
-      [{"range", "bytes=#{bytes_sent}-"} | forwarded]
-    else
-      forwarded
-    end
+    if resume_range, do: [{"range", resume_range} | forwarded], else: forwarded
   end
 
   @spec send_head(Conn.t(), Conn.status(), [{String.t(), String.t()}]) :: Conn.t()
   def send_head(conn, status, upstream_headers) do
     conn
-    |> copy_response(upstream_headers, [])
+    |> copy_response(upstream_headers)
     |> ensure_accept_ranges()
     |> put_cors()
     |> Conn.send_resp(status, "")
   end
 
-  @spec send_chunked(Conn.t(), Conn.status(), [{String.t(), String.t()}], boolean()) ::
-          Conn.t()
-  def send_chunked(conn, status, upstream_headers, attempting_resume?) do
-    skip = if attempting_resume?, do: ["content-length", "content-range"], else: []
-
+  @spec send_chunked(Conn.t(), Conn.status(), [{String.t(), String.t()}]) :: Conn.t()
+  def send_chunked(conn, status, upstream_headers) do
     conn
-    |> copy_response(upstream_headers, skip)
+    |> copy_response(upstream_headers)
     |> ensure_accept_ranges()
     |> put_cors()
     |> Conn.send_chunked(status)
   end
 
-  defp copy_response(conn, upstream_headers, skip) do
-    Enum.reduce(@forwardable_response_headers -- skip, conn, fn name, acc ->
+  defp copy_response(conn, upstream_headers) do
+    Enum.reduce(@forwardable_response_headers, conn, fn name, acc ->
       case List.keyfind(upstream_headers, name, 0) do
         {^name, value} -> Conn.put_resp_header(acc, name, value)
         _missing -> acc

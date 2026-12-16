@@ -41,7 +41,8 @@ export function createEngineWarmup({
       ? "hls"
       : ["ts", "xtream", "flv"].includes(type)
         ? "mpegts"
-        : recommended === "avplayer" || (dataset.sourceType === "gindex" && type !== "mp4")
+        : (recommended === "avplayer" && !(dataset.sourceType === "xtream" && type === "mp4")) ||
+            (dataset.sourceType === "gindex" && type !== "mp4")
           ? "avplayer"
           : "native";
     if (!pending.has(engine)) {

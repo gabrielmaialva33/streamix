@@ -38,6 +38,68 @@ defmodule Streamix.Security.UrlValidator do
 
   def validate_url(_, _opts), do: {:error, :unsafe_url}
 
+  @doc "Resolves once and returns a short-lived numeric transport authorization. IPv6-only is refused."
+  def authorize_url(url, opts \\ []) do
+    private? = Keyword.get(opts, :allow_private_network, false)
+
+    with {:ok, uri} <- parse_uri(url),
+         :ok <- validate_scheme(uri.scheme),
+         :ok <- validate_host_present(uri.host),
+         :ok <- validate_userinfo(uri.userinfo),
+         true <- is_integer(uri.port) and uri.port in 1..65_535,
+         {:ok, addresses} <- authorized_addresses(uri.host, opts),
+         :ok <- authorize_addresses(addresses, private?),
+         ip when not is_nil(ip) <- Enum.find(addresses, &(tuple_size(&1) == 4)) do
+      {:ok,
+       %{
+         url: url,
+         scheme: uri.scheme,
+         host: uri.host,
+         port: uri.port,
+         ip: ip,
+         policy: if(private?, do: :private, else: :public),
+         expires_at: System.monotonic_time(:millisecond) + 30_000
+       }}
+    else
+      nil -> {:error, :unsupported_address_family}
+      _ -> {:error, :unsafe_url}
+    end
+  rescue
+    _ -> {:error, :unsafe_url}
+  end
+
+  defp authorized_addresses(host, opts) do
+    case :inet.parse_address(String.to_charlist(host)) do
+      {:ok, ip} when tuple_size(ip) == 4 ->
+        if to_string(:inet.ntoa(ip)) == host, do: {:ok, [ip]}, else: {:error, :unsafe_url}
+
+      {:ok, ip} ->
+        {:ok, [ip]}
+
+      {:error, _} ->
+        # Only an address returned here is ever dialed, so a family that failed
+        # to resolve cannot widen the target: it is ignored, not fatal.
+        {:ok, resolve_all_addresses(host, opts)}
+    end
+  end
+
+  defp authorize_addresses([], _), do: {:error, :unsafe_url}
+
+  defp authorize_addresses(addresses, private?) do
+    if length(addresses) <= 64 and Enum.all?(addresses, &authorized_address?(&1, private?)),
+      do: :ok,
+      else: {:error, :unsafe_url}
+  end
+
+  # Refuse mapped forms even in the explicit private policy: one representation per peer.
+  defp authorized_address?({0, 0, 0, 0, 0, 0xFFFF, _, _}, _), do: false
+
+  defp authorized_address?(ip, private?) when tuple_size(ip) in [4, 8] do
+    is_list(:inet.ntoa(ip)) and (private? or not private_ip?(ip))
+  end
+
+  defp authorized_address?(_, _), do: false
+
   defp validate_network_target(_host, true, _opts), do: :ok
 
   defp validate_network_target(host, false, opts) do

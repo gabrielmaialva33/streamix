@@ -22,7 +22,9 @@ const MAX_POSITIONS = 100; // Max number of positions to store
 // hand.
 // Version 6 discards recommendations without an absolute expiry. Settings and
 // resume positions are separate from device evidence.
-const DEVICE_COMPAT_SCHEMA = 6;
+// Version 7 discards what was learned while the capability probe wrongly
+// rejected H.264 + AAC, so MP4 playback returns to the native engine.
+const DEVICE_COMPAT_SCHEMA = 7;
 const RECOMMENDATION_TTL_MS = 3 * 24 * 60 * 60 * 1000;
 
 export function playerRecommendationKey({ providerId, streamType } = {}) {

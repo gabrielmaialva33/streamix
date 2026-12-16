@@ -239,6 +239,13 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ### Security
 
+- Phoenix, LiveView, Mint, Postgrex, Decimal, HPAX and YamlElixir move to the releases that fix the advisories published
+  in December 2026.
+
+- OpenSubtitles and SubDL downloads validate and pin every redirect destination and cap compressed/downloaded bodies at 32 MiB.
+
+- Image resizing and HLS upstream fetches pin authorized IPv4 addresses through bounded HTTP/1 pools, preserving Host/TLS identity and body limits. IPv6-only upstreams fail explicitly; each redirect is authorized separately.
+
 - Client IP and rate-limit buckets now trust only an explicitly configured `TRUSTED_PROXY_CIDRS` chain, parse from the nearest hop and normalize IPv6, including IPv4 peers seen as `::ffff:a.b.c.d` by the `::` listener. The production compose trusts loopback and the `shared_network` gateway (the cloudflared hop), overridable from `.env`; elsewhere the default uses only the socket peer.
 
 - Live upstream recovery logs now use opaque content references instead of provider/content keys.
@@ -271,6 +278,24 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
   `Streamix.Library.purge_legacy_plaintext/0` to delete what is left.
 
 ### Fixed
+
+- MP4 movies and episodes start in the browser's own player again. The codec question listed video and audio together,
+  which Chrome answers with "not supported", so ordinary H.264 + AAC files went to the slower WASM engine; what each
+  browser had learned from that is discarded once. A file that opens without a picture (HEVC or MPEG-4 in Chrome)
+  moves to the WASM engine at the saved position instead of playing sound over black.
+
+- A movie whose upstream connection drops mid-transfer continues at the right byte. The proxy counted from the start of
+  the file, not from the range the player had asked for, and could splice in another part of it; it now keeps the
+  original range, and stops when the upstream answers with a different offset or file size.
+
+- Playlist and image fetches share up to 32 connections per address, so a provider's full fetch allowance no longer queues
+  behind 4, and a failed IPv6 lookup no longer refuses a host whose IPv4 address is authorized.
+
+- Aggregate movie/series browsing can use complete-set canonical snapshots (`CANONICAL_VISIBLE_SNAPSHOTS=true`,
+  opt-in outside tests): late variants no longer replace earlier page representatives, and grouping is deterministic
+  within the visible filtered catalog. Snapshot IDs are bounded in memory and every page rechecks visibility.
+
+- Torrent session lookup ignores terminated owners while the Registry asynchronously removes their keys.
 
 - Active Stripe subscriptions grant paid access only with a confirmed current invoice; explicit trials remain supported. Current mapped item prices win over stale checkout metadata, historical customer events cannot replace the portal customer, and invoice records require stable Stripe identity without losing richer invoice details.
 

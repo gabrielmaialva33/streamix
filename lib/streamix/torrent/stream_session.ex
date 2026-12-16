@@ -152,7 +152,7 @@ defmodule Streamix.Torrent.StreamSession do
   @spec whereis(info_hash()) :: pid() | nil
   def whereis(info_hash) do
     case Registry.lookup(@registry, normalize_hash(info_hash)) do
-      [{pid, _}] -> pid
+      [{pid, _}] -> if Process.alive?(pid), do: pid, else: nil
       [] -> nil
     end
   rescue

@@ -23,6 +23,7 @@ defmodule Streamix.Iptv.Movies do
   alias Streamix.Iptv.Content.Movies.{Enrichment, Queries}
   alias Streamix.Iptv.Content.SourceEquivalence
   alias Streamix.Iptv.Content.VariantCards
+  alias Streamix.Iptv.Content.VisibleCardSnapshot
   alias Streamix.Repo
 
   @summary_preloads [:genres]
@@ -101,7 +102,18 @@ defmodule Streamix.Iptv.Movies do
     dedupe? = Keyword.get(opts, :dedupe, true)
 
     if dedupe? do
-      list_visible_deduped(user_id, opts, limit, offset, sort)
+      if VisibleCardSnapshot.enabled?() do
+        Queries.filtered_visible(user_id, opts)
+        |> VisibleCardSnapshot.page(
+          {__MODULE__, user_id},
+          opts,
+          &Queries.select_card_fields/1,
+          &sort_visible_cards(&1, sort)
+        )
+        |> Repo.preload(@summary_preloads)
+      else
+        list_visible_deduped(user_id, opts, limit, offset, sort)
+      end
     else
       list_visible_candidates(user_id, opts, sort, limit, offset)
     end

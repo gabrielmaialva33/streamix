@@ -128,6 +128,10 @@ only for providers that have demonstrated correct LL-HLS behavior.
 - Preserve a lower emergency rendition for poor mobile networks.
 - Use `navigator.mediaCapabilities.decodingInfo()` when available to distinguish
   codec support from smooth and power-efficient playback.
+- Name one codec per `contentType`: the audio codec goes in the `audio` entry only.
+  Chrome answers `supported: false` and Firefox throws for a combined list.
+- Treat `videoWidth === 0` at `loadedmetadata` as a missing video decoder: Chrome
+  plays such a file as sound over black, without an error.
 - Use runtime codec support as the final authority. A manifest advertising HEVC,
   AV1, or Dolby Vision does not mean that every browser/OS combination can
   decode it.

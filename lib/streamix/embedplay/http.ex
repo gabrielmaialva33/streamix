@@ -21,7 +21,7 @@ defmodule Streamix.Embedplay.HTTP do
         max_body: 64 * 1024
       ]
 
-      case Fetch.request(request, http_options()) do
+      case Fetch.request(request, http_options(), allow_private_network: true) do
         {:ok, response} -> classify_resolution(response)
         _ -> {:error, :stream_resolution_failed}
       end

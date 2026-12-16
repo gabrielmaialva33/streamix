@@ -26,6 +26,14 @@ test("builds a bounded decoding configuration", () => {
   assert.equal(Object.isFrozen(configuration), true);
 });
 
+test("each content type names a single codec", () => {
+  // Chrome answers supported: false, and Firefox throws, when the video entry
+  // also lists the audio codec.
+  const { video, audio } = buildMediaDecodingConfiguration({ container: "mp4" });
+  assert.match(video.contentType, /^video\/mp4; codecs="avc1\.[^",]+"$/);
+  assert.match(audio.contentType, /codecs="mp4a\.40\.2"$/);
+});
+
 test("summarizes smooth and power-efficient decoding", () => {
   assert.deepEqual(
     summarizeMediaCapability({

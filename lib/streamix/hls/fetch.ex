@@ -14,7 +14,7 @@ defmodule Streamix.Hls.Fetch do
   is how tests route requests to a `Req.Test` stub.
   """
 
-  alias Streamix.Security.UrlValidator
+  alias Streamix.Security.PinnedHttp
 
   @max_body 32 * 1024 * 1024
   @max_redirects 5
@@ -45,8 +45,7 @@ defmodule Streamix.Hls.Fetch do
   defp fetch(url, headers, opts, redirects) do
     timeout = Keyword.get(opts, :timeout, @idle_timeout)
 
-    with :ok <- UrlValidator.validate_url(url),
-         {:ok, response} <-
+    with {:ok, response} <-
            request(
              [
                method: Keyword.get(opts, :method, :get),
@@ -91,7 +90,7 @@ defmodule Streamix.Hls.Fetch do
   collapse to `:upstream_unavailable`, so no exception (and no URL inside
   one) ever reaches a caller or a log line.
   """
-  def request(opts, http_options \\ []) do
+  def request(opts, http_options \\ [], policy_options \\ []) do
     {max_body, opts} = Keyword.pop!(opts, :max_body)
     opts = Keyword.put_new(opts, :request_timeout, Keyword.fetch!(opts, :receive_timeout))
 
@@ -116,11 +115,14 @@ defmodule Streamix.Hls.Fetch do
           end
         ] ++ opts
 
-    case Req.request(options) do
+    case PinnedHttp.request(options, policy_options) do
       {:ok, response} ->
         if response.private[:body_too_large],
           do: {:error, :response_too_large},
           else: {:ok, response}
+
+      {:error, reason} when reason in [:unsafe_url, :unsupported_address_family] ->
+        {:error, reason}
 
       {:error, _} ->
         {:error, :upstream_unavailable}

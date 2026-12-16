@@ -12,10 +12,12 @@ function normalizeCodec(value, fallback) {
   return typeof value === "string" && value.trim() ? value.trim() : fallback;
 }
 
-function contentTypeFor({ container, videoCodec, audioCodec }) {
+// A MediaCapabilities content type names exactly one codec; audio has its own
+// entry. Listing both here made Chrome answer "not supported" for plain
+// H.264 + AAC (Firefox throws), which sent ordinary MP4s to the WASM engine.
+function videoContentTypeFor({ container, videoCodec }) {
   const type = container === "webm" ? "video/webm" : "video/mp4";
-  const codecs = [videoCodec, audioCodec].filter(Boolean).join(",");
-  return `${type}; codecs="${codecs}"`;
+  return `${type}; codecs="${videoCodec}"`;
 }
 
 // Progressive files play straight through <video>; only hls.js and mpegts.js
@@ -47,11 +49,7 @@ export function buildMediaDecodingConfiguration({
   return Object.freeze({
     type: type === "media-source" ? "media-source" : "file",
     video: Object.freeze({
-      contentType: contentTypeFor({
-        container,
-        videoCodec: normalizedVideoCodec,
-        audioCodec: normalizedAudioCodec,
-      }),
+      contentType: videoContentTypeFor({ container, videoCodec: normalizedVideoCodec }),
       width: Math.round(finitePositive(width, 1920)),
       height: Math.round(finitePositive(height, 1080)),
       bitrate: Math.round(finitePositive(bitrate, 8_000_000)),

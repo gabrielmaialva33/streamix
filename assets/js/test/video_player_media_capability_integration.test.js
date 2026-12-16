@@ -12,10 +12,8 @@ test("defines the Media Capabilities preparation invoked during mount", async ()
   const source = await hookSource();
 
   assert.match(source, /async prepareMediaCapabilityProfile\(\)\s*\{/);
-  assert.match(
-    source,
-    /configurationFromPlayerElement\(\s*this\.el,\s*this\.currentStreamType,?\s*\)/,
-  );
+  assert.match(source, /resolveStreamType\(this\.el\.dataset\.streamType, this\.streamUrl\)/);
+  assert.match(source, /configurationFromPlayerElement\(this\.el, streamType\)/);
   assert.match(source, /this\.mediaCapabilityProfile = await probeMediaCapability\(\{/);
   assert.match(source, /decodingInfo: getMediaDecodingInfo/);
   assert.match(source, /timeoutMs: 250/);

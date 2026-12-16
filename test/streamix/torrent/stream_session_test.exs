@@ -70,6 +70,33 @@ defmodule Streamix.Torrent.StreamSessionTest do
     assert StreamSession.whereis(@info_hash) == nil
   end
 
+  test "whereis ignores a dead owner before the Registry processes its EXIT" do
+    parent = self()
+
+    owner =
+      spawn(fn ->
+        {:ok, partition} = Registry.register(Streamix.Torrent.StreamRegistry, @info_hash, nil)
+        send(parent, {:registered, self(), partition})
+
+        receive do
+          :stop -> :ok
+        end
+      end)
+
+    assert_receive {:registered, ^owner, partition}
+    monitor = Process.monitor(owner)
+    :sys.suspend(partition)
+
+    try do
+      send(owner, :stop)
+      assert_receive {:DOWN, ^monitor, :process, ^owner, :normal}
+      assert Registry.lookup(Streamix.Torrent.StreamRegistry, @info_hash) == [{owner, nil}]
+      assert StreamSession.whereis(@info_hash) == nil
+    after
+      :sys.resume(partition)
+    end
+  end
+
   test "second join piggy-backs on the same process" do
     viewer = self()
     {:ok, _} = StreamSession.start_or_join(@info_hash, @magnet, viewer)

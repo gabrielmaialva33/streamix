@@ -47,7 +47,7 @@ defmodule Streamix.Iptv.Streaming.VodProxy do
     UpstreamPolicy
   }
 
-  alias Streamix.Iptv.Streaming.VodProxy.{Headers, Observability, Transfer}
+  alias Streamix.Iptv.Streaming.VodProxy.{DeliveryWindow, Headers, Observability, Transfer}
 
   require Logger
 
@@ -141,7 +141,7 @@ defmodule Streamix.Iptv.Streaming.VodProxy do
     headers =
       UpstreamPolicy.headers(
         final_url,
-        Headers.request(conn, 0),
+        Headers.request(conn),
         Observability.context_from_conn(conn)[:domain_policy]
       )
 
@@ -230,6 +230,12 @@ defmodule Streamix.Iptv.Streaming.VodProxy do
   defp rotate_or_fallback(conn, rest, reason, _state),
     do: pipe_chain(remember_failure(conn, reason), rest)
 
+  # Headers are already with the player: nothing can replace this response.
+  defp serve_fallback_or_halt(%Conn{state: :chunked} = conn, reason, state) do
+    Observability.record_failure(state, reason)
+    conn
+  end
+
   # Before sending any bytes, a missing VOD source must exhaust its alternate
   # hosts before we can conclude that the item itself is absent.
   defp serve_fallback_or_halt(conn, {:unexpected_status, status} = reason, %{
@@ -297,10 +303,27 @@ defmodule Streamix.Iptv.Streaming.VodProxy do
   end
 
   defp do_pipe_attempt(conn, final_url, state) do
+    case DeliveryWindow.resume(conn, state.bytes_sent) do
+      :fresh ->
+        request_upstream(conn, final_url, state, nil)
+
+      {:ok, range} ->
+        request_upstream(conn, final_url, state, range)
+
+      # The upstream dropped the socket after the last promised byte.
+      :complete ->
+        handle_attempt_result({:ok, conn, %{total_sent: state.bytes_sent}}, conn, state)
+
+      :unknown ->
+        handle_attempt_result({:error, :status_no_partial, 206}, conn, state)
+    end
+  end
+
+  defp request_upstream(conn, final_url, state, resume_range) do
     headers =
       UpstreamPolicy.headers(
         final_url,
-        Headers.request(conn, state.bytes_sent),
+        Headers.request(conn, resume_range),
         state[:domain_policy]
       )
 

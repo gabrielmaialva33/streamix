@@ -198,6 +198,7 @@ export class NativeEngineActivation {
     this.listenOnce(video, "loadedmetadata", () => {
       if (!this.host.isSessionCurrent(sessionId)) return;
       this.trace("native_metadata_loaded", sessionId);
+      if (this.fallBackWithoutPicture(video, resumeTime)) return;
       this.host.getPresentation()?.hideLoading();
       if (this.host.getSourceType() === "torrent") this.host.loadNativeExternalSubtitle(sessionId);
     });
@@ -282,6 +283,20 @@ export class NativeEngineActivation {
         this.host.showPlaybackError(`Falha ao iniciar reproducao: ${error?.message}`);
       }
     }
+  }
+
+  // Chrome plays a file whose video codec it lacks (HEVC, MPEG-4 Part 2) as
+  // sound over a black picture and reports no error. A zero width once the
+  // metadata is in is the only sign of it.
+  fallBackWithoutPicture(video, resumeTime) {
+    if (video.videoWidth !== 0 || !this.canTryAVPlayerForCurrentVod()) return false;
+
+    // The saved position was already taken and its seek has not run yet:
+    // leave it on the element, where the fallback reads it.
+    if (resumeTime > 0) video.currentTime = resumeTime;
+    this.host.recordPlaybackError("media_unsupported");
+    this.host.tryAVPlayerFallback("fallback_codec");
+    return true;
   }
 
   canTryAVPlayerForCurrentVod() {
