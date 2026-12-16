@@ -3,7 +3,7 @@ defmodule Streamix.Iptv.Streaming.VodProxy.Transfer do
 
   alias Plug.Conn
   alias Streamix.Iptv.Streaming.UpstreamPump
-  alias Streamix.Iptv.Streaming.VodProxy.Headers
+  alias Streamix.Iptv.Streaming.VodProxy.{DeliveryWindow, Headers}
 
   @burst_buffer_bytes 5 * 1_024 * 1_024
   @upstream_idle_timeout_ms 30_000
@@ -24,7 +24,7 @@ defmodule Streamix.Iptv.Streaming.VodProxy.Transfer do
       sent_headers?: false,
       bytes_sent: state.bytes_sent,
       total_sent: state.bytes_sent,
-      attempting_resume?: state.bytes_sent > 0
+      attempting_resume?: conn.state == :chunked
     }
 
     pump =
@@ -85,8 +85,7 @@ defmodule Streamix.Iptv.Streaming.VodProxy.Transfer do
       {:error, :status_no_partial, status}
   end
 
-  defp on_status(status, %{attempting_resume?: true} = accumulator)
-       when status not in [206, 416] do
+  defp on_status(status, %{attempting_resume?: true} = accumulator) when status != 206 do
     throw({:no_partial_on_resume, status, accumulator})
   end
 
@@ -96,21 +95,21 @@ defmodule Streamix.Iptv.Streaming.VodProxy.Transfer do
 
   defp on_status(status, accumulator), do: throw({:upstream_error, status, accumulator})
 
-  defp on_headers(
-         _headers,
-         %{attempting_resume?: true, conn: %Conn{state: :chunked}} = accumulator
-       ) do
-    %{accumulator | sent_headers?: true}
+  defp on_headers(headers, %{attempting_resume?: true} = accumulator) do
+    if DeliveryWindow.continues?(accumulator.conn, accumulator.total_sent, headers) do
+      %{accumulator | sent_headers?: true}
+    else
+      throw({:no_partial_on_resume, accumulator.status, accumulator})
+    end
   end
 
   defp on_headers(headers, accumulator) do
+    status = accumulator.status || 200
+
     conn =
-      Headers.send_chunked(
-        accumulator.conn,
-        accumulator.status || 200,
-        headers,
-        accumulator.attempting_resume?
-      )
+      accumulator.conn
+      |> DeliveryWindow.capture(status, headers)
+      |> Headers.send_chunked(status, headers)
 
     %{accumulator | conn: conn, sent_headers?: true}
   end

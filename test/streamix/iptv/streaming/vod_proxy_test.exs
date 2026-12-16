@@ -185,6 +185,38 @@ defmodule Streamix.Iptv.Streaming.VodProxyTest do
     assert complete.bytes_sent == 12
   end
 
+  for {range, expected} <- [
+        {"bytes=2-9", "cdefghij"},
+        {"bytes=4-", "efghijkl"},
+        {"bytes=-6", "ghijkl"}
+      ] do
+    test "a dropped #{range} request delivers exactly the bytes it asked for" do
+      port = start_proxy_server(:drop_every_range_once)
+
+      response =
+        conn(:get, "/proxy")
+        |> Plug.Conn.put_req_header("range", unquote(range))
+        |> VodProxy.pipe("http://127.0.0.1:#{port}/stream")
+
+      assert response.status == 206
+      assert response.resp_body == unquote(expected)
+    end
+  end
+
+  test "stops instead of splicing bytes from another offset" do
+    port = start_proxy_server(:resume_at_wrong_offset)
+
+    response =
+      conn(:get, "/proxy")
+      |> Plug.Conn.put_req_header("range", "bytes=2-9")
+      |> VodProxy.pipe("http://127.0.0.1:#{port}/stream")
+
+    assert response.resp_body == "cde"
+
+    assert_receive {:stream_proxy_telemetry, [:streamix, :stream_proxy, :complete], _,
+                    %{outcome: :status_no_partial}}
+  end
+
   @tag timeout: 60_000
   test "resets the retry budget after a failed burst resumes transferring bytes" do
     # The point of the test is that the window restarts once bytes flow again,
@@ -387,6 +419,39 @@ defmodule Streamix.Iptv.Streaming.VodProxyTest do
       end
     end
 
+    @file_bytes "abcdefghijkl"
+
+    defp handle_request(conn, mode, 1)
+         when mode in [:drop_every_range_once, :resume_at_wrong_offset],
+         do: send_resp(conn, 200, "resolver")
+
+    defp handle_request(conn, mode, 2)
+         when mode in [:drop_every_range_once, :resume_at_wrong_offset] do
+      {first, last} = requested_window(conn)
+
+      conn =
+        conn
+        |> put_resp_header("content-range", "bytes #{first}-#{last}/12")
+        |> send_chunked(206)
+
+      {:ok, _conn} = chunk(conn, binary_part(@file_bytes, first, 3))
+      Process.exit(self(), :kill)
+    end
+
+    defp handle_request(conn, :drop_every_range_once, _request_number) do
+      {first, last} = requested_window(conn)
+
+      conn
+      |> put_resp_header("content-range", "bytes #{first}-#{last}/12")
+      |> send_resp(206, binary_part(@file_bytes, first, last - first + 1))
+    end
+
+    defp handle_request(conn, :resume_at_wrong_offset, _request_number) do
+      conn
+      |> put_resp_header("content-range", "bytes 3-11/12")
+      |> send_resp(206, binary_part(@file_bytes, 3, 9))
+    end
+
     defp handle_request(conn, :failure_burst_then_progress, 1),
       do: send_resp(conn, 200, "resolver")
 
@@ -433,6 +498,19 @@ defmodule Streamix.Iptv.Streaming.VodProxyTest do
           "?stream_id=3333506&token=top-secret&label=bad value"
       )
       |> send_resp(302, "")
+    end
+
+    defp requested_window(conn) do
+      case get_req_header(conn, "range") do
+        ["bytes=-" <> length] ->
+          {12 - String.to_integer(length), 11}
+
+        ["bytes=" <> range] ->
+          case String.split(range, "-") do
+            [first, ""] -> {String.to_integer(first), 11}
+            [first, last] -> {String.to_integer(first), String.to_integer(last)}
+          end
+      end
     end
   end
 

@@ -276,6 +276,10 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ### Fixed
 
+- A movie whose upstream connection drops mid-transfer continues at the right byte. The proxy counted from the start of
+  the file, not from the range the player had asked for, and could splice in another part of it; it now keeps the
+  original range, and stops when the upstream answers with a different offset or file size.
+
 - Playlist and image fetches share up to 32 connections per address, so a provider's full fetch allowance no longer queues
   behind 4, and a failed IPv6 lookup no longer refuses a host whose IPv4 address is authorized.
 

@@ -14,7 +14,7 @@ defmodule Streamix.Iptv.Streaming.VodProxy.HeadersTest do
         |> put_req_header("if-range", "stream-v1")
         |> put_req_header("authorization", "secret")
 
-      headers = Headers.request(conn, 0)
+      headers = Headers.request(conn)
 
       assert {"range", "bytes=100-200"} in headers
       assert {"if-range", "stream-v1"} in headers
@@ -30,10 +30,10 @@ defmodule Streamix.Iptv.Streaming.VodProxy.HeadersTest do
         |> put_req_header("range", "bytes=0-99")
         |> put_req_header("if-range", "stream-v1")
 
-      headers = Headers.request(conn, 4_096)
+      headers = Headers.request(conn, "bytes=4096-8191")
 
       assert Enum.filter(headers, &match?({"range", _value}, &1)) == [
-               {"range", "bytes=4096-"}
+               {"range", "bytes=4096-8191"}
              ]
 
       assert {"if-range", "stream-v1"} in headers
@@ -58,25 +58,5 @@ defmodule Streamix.Iptv.Streaming.VodProxy.HeadersTest do
     assert get_resp_header(response, "cache-control") == ["private, no-store"]
     assert get_resp_header(response, "access-control-allow-origin") == ["*"]
     assert get_resp_header(response, "set-cookie") == []
-  end
-
-  test "a resumed chunked response does not advertise the remaining range as a new body" do
-    response =
-      Headers.send_chunked(
-        conn(:get, "/proxy"),
-        206,
-        [
-          {"content-type", "video/mp4"},
-          {"content-length", "512"},
-          {"content-range", "bytes 512-1023/1024"}
-        ],
-        true
-      )
-
-    assert response.state == :chunked
-    assert get_resp_header(response, "content-type") == ["video/mp4"]
-    assert get_resp_header(response, "content-length") == []
-    assert get_resp_header(response, "content-range") == []
-    assert get_resp_header(response, "accept-ranges") == ["bytes"]
   end
 end
