@@ -441,8 +441,7 @@ defmodule StreamixWeb.TvLive do
 
       <.callout kind="info">
         Em vez de CLI, dá pra usar o <strong>GUI do Tizen Studio</strong>: File → Import → Tizen Project → Archive file → seleciona o .wgt → Profile:
-        <code>tv-samsung</code>
-        → Finish → botão direito no projeto → Run As → Tizen Web Application.
+        <code>tv-samsung</code> → Finish → botão direito no projeto → Run As → Tizen Web Application.
       </.callout>
     </div>
     """
