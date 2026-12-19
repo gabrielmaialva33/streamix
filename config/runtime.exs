@@ -703,6 +703,10 @@ if nvidia_api_key = get_env.("NVIDIA_API_KEY") do
     embedding_dimensions: nvidia_embedding_dimensions
 end
 
+config :streamix, :registration,
+  enabled:
+    RuntimeConfig.boolean!("REGISTRATION_ENABLED", get_env.("REGISTRATION_ENABLED"), false)
+
 # Qdrant vector database configuration
 # Required for semantic search functionality
 config :streamix, :qdrant,

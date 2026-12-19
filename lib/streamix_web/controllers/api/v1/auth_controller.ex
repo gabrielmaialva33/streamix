@@ -49,29 +49,33 @@ defmodule StreamixWeb.Api.V1.AuthController do
   """
   def register(conn, %{"email" => email, "password" => password} = params)
       when is_binary(email) and is_binary(password) do
-    case Accounts.register_user_with_password(%{
-           email: email,
-           password: password,
-           name: params["name"]
-         }) do
-      {:ok, user} ->
-        case issue_token(conn, user, password) do
-          {:ok, token} ->
-            conn
-            |> put_status(:created)
-            |> json(%{token: token, user: serialize_user(user)})
+    if not Accounts.registration_enabled?() do
+      Response.error(conn, :forbidden, "registration_disabled", "Registration is disabled")
+    else
+      case Accounts.register_user_with_password(%{
+             email: email,
+             password: password,
+             name: params["name"]
+           }) do
+        {:ok, user} ->
+          case issue_token(conn, user, password) do
+            {:ok, token} ->
+              conn
+              |> put_status(:created)
+              |> json(%{token: token, user: serialize_user(user)})
 
-          {:error, :locked} ->
-            library_locked(conn)
-        end
+            {:error, :locked} ->
+              library_locked(conn)
+          end
 
-      {:error, changeset} ->
-        Response.error(
-          conn,
-          :unprocessable_entity,
-          "validation_failed",
-          Response.changeset_message(changeset)
-        )
+        {:error, changeset} ->
+          Response.error(
+            conn,
+            :unprocessable_entity,
+            "validation_failed",
+            Response.changeset_message(changeset)
+          )
+      end
     end
   end
 

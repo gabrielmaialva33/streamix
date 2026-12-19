@@ -106,6 +106,10 @@ defmodule Streamix.Accounts do
     if Keyword.get(opts, :preload_role, false), do: preload_role(user), else: user
   end
 
+  def registration_enabled? do
+    Application.get_env(:streamix, :registration, [])[:enabled] != false
+  end
+
   ## User registration
 
   @doc """
