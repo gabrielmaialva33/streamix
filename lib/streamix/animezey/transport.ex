@@ -32,9 +32,12 @@ defmodule Streamix.Animezey.Transport do
   end
 
   defp acquire_pacing_slot(opts) do
-    timeout = if Keyword.get(opts, :workload) == :playback, do: 2_000, else: 60_000
+    {pacer, timeout} =
+      if Keyword.get(opts, :workload) == :playback,
+        do: {&Pacer.acquire_playback/1, 2_000},
+        else: {&Pacer.acquire/1, 60_000}
 
-    case Keyword.get(opts, :pacer_fun, &Pacer.acquire/1).(timeout) do
+    case Keyword.get(opts, :pacer_fun, pacer).(timeout) do
       :ok -> :ok
       {:error, :timeout} -> {:error, {:rate_limited, 429, 1}}
     end

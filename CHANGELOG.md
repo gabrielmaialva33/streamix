@@ -308,6 +308,8 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
   it, and the video was fetched directly, so every title answered 403 and showed the "subscription expired" clip. The
   media and the audio/subtitle track probe now leave through the same proxy as the API, on their own connection pool,
   so the proxy plan has to allow the video traffic.
+- Pressing play on an Animezey title no longer loses to the catalog sync. Both share one request per second, and a
+  waiting player now takes the next slot; the total request rate is unchanged.
 
 - Animezey sync continuations no longer disappear when a slice finishes within the worker's 30-second uniqueness window:
   the scheduled continuation does not collide with the executing slice it replaces. Media ingestion selects video files
