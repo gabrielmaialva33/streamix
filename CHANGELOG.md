@@ -304,6 +304,10 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ### Fixed
 
+- Animezey sync continuations no longer disappear when a slice finishes within the worker's 30-second uniqueness window:
+  the scheduled continuation does not collide with the executing slice it replaces. Media ingestion selects video files
+  only, keeping subtitles and artwork out of playback sources.
+
 - MP4 movies and episodes start in the browser's own player again. The codec question listed video and audio together,
   which Chrome answers with "not supported", so ordinary H.264 + AAC files went to the slower WASM engine; what each
   browser had learned from that is discarded once. A file that opens without a picture (HEVC or MPEG-4 in Chrome)

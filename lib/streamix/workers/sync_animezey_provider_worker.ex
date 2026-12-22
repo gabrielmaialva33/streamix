@@ -118,7 +118,10 @@ defmodule Streamix.Workers.SyncAnimezeyProviderWorker do
     delay = continuation_delay(reason)
 
     case %{"provider_id" => provider_id, "cursor" => cursor}
-         |> __MODULE__.new(schedule_in: delay)
+         |> __MODULE__.new(
+           schedule_in: delay,
+           unique: [states: [:available, :scheduled, :retryable, :suspended]]
+         )
          |> Oban.insert() do
       {:ok, _job} ->
         Providers.update_animezey_sync(provider_id, %{sync_status: pause_status(reason)})

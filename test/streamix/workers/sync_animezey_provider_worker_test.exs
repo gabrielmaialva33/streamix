@@ -92,6 +92,39 @@ defmodule Streamix.Workers.SyncAnimezeyProviderWorkerTest do
            ) == 1
   end
 
+  test "schedules a continuation while the identical current job is executing", %{
+    provider: provider
+  } do
+    Application.put_env(:streamix, :animezey_request_options,
+      quota_fun: fn _workload -> {:error, :exhausted, 8_000} end,
+      pacer_fun: fn _timeout -> :ok end
+    )
+
+    args = %{
+      "provider_id" => provider.id,
+      "cursor" => %{
+        "category" => "filmes",
+        "offset" => 0,
+        "started_at" => DateTime.utc_now() |> DateTime.to_iso8601()
+      }
+    }
+
+    current_job = args |> SyncAnimezeyProviderWorker.new() |> Oban.insert!()
+    current_job = current_job |> Ecto.Changeset.change(state: "executing") |> Repo.update!()
+
+    assert {:ok, :continued} = SyncAnimezeyProviderWorker.perform(current_job)
+
+    continuation =
+      from(job in Oban.Job,
+        where: job.worker == "Streamix.Workers.SyncAnimezeyProviderWorker",
+        where: job.id != ^current_job.id
+      )
+      |> Repo.one!()
+
+    assert continuation.state == "scheduled"
+    assert continuation.args == args
+  end
+
   test "schedules the current cursor when the daily quota is exhausted", %{provider: provider} do
     Application.put_env(:streamix, :animezey_request_options,
       quota_fun: fn _workload -> {:error, :exhausted, 8_000} end,

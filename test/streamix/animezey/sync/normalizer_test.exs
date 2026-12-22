@@ -76,6 +76,41 @@ defmodule Streamix.Animezey.Sync.NormalizerTest do
              Enum.map(episodes, &Normalizer.stable_id(["episode", &1.gindex_path]))
   end
 
+  test "ignores subtitles and artwork when choosing a movie file" do
+    subtitle = %{
+      "id" => "z1_subtitle",
+      "name" => "Boruto.srt",
+      "mimeType" => "application/x-subrip",
+      "isFolder" => false
+    }
+
+    artwork = %{
+      "id" => "z1_artwork",
+      "name" => "backdrop.jpg",
+      "mimeType" => "image/jpeg",
+      "isFolder" => false
+    }
+
+    video = %{
+      "id" => "z1_movie",
+      "name" => "Boruto.mkv",
+      "mimeType" => "video/x-matroska",
+      "isFolder" => false
+    }
+
+    detail = %{
+      "media" => %{"mediaKey" => "tmdb:movie:347201"},
+      "files" => [subtitle, artwork, video],
+      "versions" => []
+    }
+
+    assert {:ok, attrs} = Normalizer.movie(detail, @now)
+    assert attrs.gindex_path == "z1_movie"
+
+    assert {:error, :no_playable_files} =
+             Normalizer.movie(%{detail | "files" => [subtitle, artwork]}, @now)
+  end
+
   test "skips media with no playable file" do
     detail = %{"media" => %{"mediaKey" => "tmdb:movie:1"}, "files" => [], "versions" => []}
     assert {:error, :no_playable_files} = Normalizer.movie(detail, @now)

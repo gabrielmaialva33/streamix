@@ -4,6 +4,7 @@ defmodule Streamix.Animezey.Sync.Normalizer do
   import Bitwise, only: [&&&: 2]
 
   @tmdb_image_base "https://image.tmdb.org/t/p/w500"
+  @video_extensions ~w(.avi .m2ts .m4v .mkv .mov .mp4 .mpeg .mpg .ogv .ts .webm .wmv)
 
   def movie(%{"media" => media} = detail, now) do
     with {:ok, file} <- first_file(detail),
@@ -147,8 +148,19 @@ defmodule Streamix.Animezey.Sync.Normalizer do
   end
 
   defp playable_file?(file) do
-    is_map(file) and file["isFolder"] == false and is_binary(file["id"]) and file["id"] != ""
+    is_map(file) and file["isFolder"] == false and is_binary(file["id"]) and file["id"] != "" and
+      video_file?(file)
   end
+
+  defp video_file?(%{"mimeType" => "video/" <> _rest}), do: true
+  defp video_file?(file), do: video_extension?(file["name"])
+
+  defp video_extension?(name) when is_binary(name) do
+    extension = name |> Path.extname() |> String.downcase()
+    extension in @video_extensions
+  end
+
+  defp video_extension?(_name), do: false
 
   defp required(map, key) do
     case map[key] do
