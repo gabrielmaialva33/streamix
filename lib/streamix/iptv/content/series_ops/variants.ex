@@ -41,7 +41,7 @@ defmodule Streamix.Iptv.Content.SeriesOps.Variants do
 
   defp by_tmdb_id(tmdb_id, user_id, limit) do
     Series
-    |> Access.visible_to_user(user_id)
+    |> Access.alternatives_for_user(user_id)
     |> where([series, _provider], series.tmdb_id == ^tmdb_id)
     |> order_by([series, provider], desc: series.id, asc: provider.name)
     |> limit(^limit)
@@ -53,7 +53,7 @@ defmodule Streamix.Iptv.Content.SeriesOps.Variants do
 
   defp by_catalog_item_ids(catalog_item_ids, user_id, limit) do
     Series
-    |> Access.visible_to_user(user_id)
+    |> Access.alternatives_for_user(user_id)
     |> where([series, _provider], series.catalog_item_id in ^catalog_item_ids)
     |> order_by([series, provider], desc: series.id, asc: provider.name)
     |> limit(^limit)
@@ -63,7 +63,7 @@ defmodule Streamix.Iptv.Content.SeriesOps.Variants do
 
   defp by_title(search_title, normalized_title, year, user_id, limit) do
     Series
-    |> Access.visible_to_user(user_id)
+    |> Access.alternatives_for_user(user_id)
     |> where([series, _provider], series.year == ^year)
     |> where(
       [series, _provider],

@@ -122,6 +122,20 @@ defmodule Streamix.Iptv.Access do
   end
 
   @doc """
+  Builds a base query for alternative copies of a title.
+
+  Same scope as `visible_to_user/2`, minus degraded providers: their titles
+  stay browsable, but the stream-token resolver refuses to play them, so they
+  are never offered as a source to switch to.
+  """
+  @spec alternatives_for_user(Ecto.Queryable.t(), integer() | nil) :: Ecto.Query.t()
+  def alternatives_for_user(schema, user_id) do
+    schema
+    |> visible_to_user(user_id)
+    |> where([provider: p], p.health_status == :healthy)
+  end
+
+  @doc """
   Builds a base query for listing content from public providers only.
   Used for guest search and listing operations.
 

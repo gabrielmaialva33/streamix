@@ -503,7 +503,7 @@ defmodule Streamix.Iptv.Movies do
 
   defp variants_by_tmdb_id(tmdb_id, user_id, limit) do
     Movie
-    |> Access.visible_to_user(user_id)
+    |> Access.alternatives_for_user(user_id)
     |> where([m, _p], m.tmdb_id == ^tmdb_id)
     |> order_by([m, p], desc: m.id, asc: p.name)
     |> limit(^limit)
@@ -515,7 +515,7 @@ defmodule Streamix.Iptv.Movies do
 
   defp variants_by_catalog_item_ids(catalog_item_ids, user_id, limit) do
     Movie
-    |> Access.visible_to_user(user_id)
+    |> Access.alternatives_for_user(user_id)
     |> where([movie, _provider], movie.catalog_item_id in ^catalog_item_ids)
     |> order_by([movie, provider], desc: movie.id, asc: provider.name)
     |> limit(^limit)
@@ -525,7 +525,7 @@ defmodule Streamix.Iptv.Movies do
 
   defp variants_by_title(search_title, normalized_title, user_id, limit) do
     Movie
-    |> Access.visible_to_user(user_id)
+    |> Access.alternatives_for_user(user_id)
     |> where(
       [m, _p],
       fragment("? % ?", ^search_title, m.name) or

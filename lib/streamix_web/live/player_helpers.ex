@@ -210,15 +210,7 @@ defmodule StreamixWeb.PlayerHelpers do
   defp movie_failover_sources(movie, user_id) do
     [movie | Streamix.Playback.list_movie_variants(movie, user_id, limit: 32)]
     |> Enum.uniq_by(& &1.id)
-    |> Enum.reject(fn copy ->
-      provider = Map.get(copy, :provider, %{})
-      # Provider types the stream proxy cannot serve are always excluded.
-      type_refused = Map.get(provider, :provider_type) in [:torrent, "torrent"]
-      # Health degradation only excludes alternatives — the requested movie
-      # stays so the player can show an explicit error.
-      health_refused = copy.id != movie.id and Map.get(provider, :health_status) == :degraded
-      type_refused or health_refused
-    end)
+    |> Enum.reject(&(Map.get(&1.provider, :provider_type) in [:torrent, "torrent"]))
     |> Enum.map(&source_candidate("movie", &1, &1.provider))
     |> Streamix.Playback.sort_stream_sources(media_type: :vod, current_source_id: movie.id)
   end
@@ -239,23 +231,12 @@ defmodule StreamixWeb.PlayerHelpers do
         end
       end)
 
-    alternatives = Enum.reject(alternatives, &source_refused?/1)
-
     [source_candidate("episode", episode, current_provider) | alternatives]
     |> Enum.uniq_by(& &1.id)
     |> Streamix.Playback.sort_stream_sources(media_type: :vod, current_source_id: episode.id)
   end
 
   defp episode_failover_sources(_episode, _user_id), do: []
-
-  # Copies the stream-token resolver would refuse: torrent (no stream proxy)
-  # and degraded providers (playback systematically failing).
-  defp source_refused?(copy) do
-    provider = Map.get(copy, :provider, %{})
-
-    Map.get(provider, :provider_type) in [:torrent, "torrent"] or
-      Map.get(provider, :health_status) == :degraded
-  end
 
   defp matching_episode(series, season_number, episode_number) do
     with seasons when is_list(seasons) <- Map.get(series, :seasons),

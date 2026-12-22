@@ -92,6 +92,24 @@ defmodule Streamix.Iptv.AccessTest do
     assert id == embedplay_movie.id
   end
 
+  test "a degraded provider's copy is never offered as an alternative source" do
+    degraded = global_provider_fixture(%{name: "Degraded"})
+    healthy = global_provider_fixture(%{name: "Healthy"})
+    attrs = %{name: "Heat", title: "Heat", tmdb_id: "949"}
+    requested = movie_fixture(healthy, attrs)
+    copy = movie_fixture(degraded, attrs)
+
+    variant_ids = fn ->
+      requested |> Streamix.Playback.list_movie_variants(nil) |> Enum.map(& &1.id)
+    end
+
+    assert copy.id in variant_ids.()
+
+    degraded |> Ecto.Changeset.change(health_status: :degraded) |> Streamix.Repo.update!()
+
+    refute copy.id in variant_ids.()
+  end
+
   test "the operator switch still hides a healthy provider", %{
     embedplay: embedplay,
     embedplay_movie: embedplay_movie

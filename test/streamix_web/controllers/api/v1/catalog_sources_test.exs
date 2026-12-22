@@ -315,6 +315,15 @@ defmodule StreamixWeb.Api.V1.CatalogSourcesTest do
       refute private_episode.id in Enum.map(response["data"], & &1["id"])
     end
 
+    test "a torrent-only episode has no source the TV can play", %{conn: conn} do
+      torrent = global_provider_fixture(%{name: "Torrent", provider_type: :torrent})
+      episode = series_with_episode!(torrent, 1, 1, "Swarm Only")
+
+      assert conn
+             |> get(~p"/api/v1/catalog/episodes/#{episode.id}/sources")
+             |> json_response(200) == %{"data" => []}
+    end
+
     test "404s like the episode detail for unknown and private ids", %{conn: conn} do
       owner = user_fixture()
       private_episode = series_with_episode!(provider_fixture(owner), 1, 1, "Private")
@@ -475,6 +484,22 @@ defmodule StreamixWeb.Api.V1.CatalogSourcesTest do
 
       assert ids == [ctx.bravo_best.id, ctx.charlie_copy.id, ctx.current.id]
       assert Enum.all?(refused, &(&1 not in ids))
+    end
+
+    test "keeps the requested copy from a health-degraded provider", ctx do
+      degraded = "Degraded" |> public_provider!() |> update_provider!(health_status: :degraded)
+      requested = series_copy!(degraded, %{name: "Shared Show"}, %{1 => 1})
+
+      data =
+        ctx.conn
+        |> get(~p"/api/v1/catalog/series/#{requested.id}/sources")
+        |> json_response(200)
+        |> Map.fetch!("data")
+
+      assert [%{"id" => id, "provider_status" => "unhealthy"}] =
+               Enum.filter(data, & &1["current"])
+
+      assert id == requested.id
     end
 
     test "the requested copy can lose its provider slot to a better copy", ctx do

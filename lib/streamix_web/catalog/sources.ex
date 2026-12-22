@@ -50,7 +50,7 @@ defmodule StreamixWeb.Catalog.Sources do
   defp playback_sources(type, content) do
     type
     |> PlayerHelpers.failover_sources(content, nil)
-    |> Enum.filter(&(&1.id == content.id or stream_endpoint_accepts?(&1.provider)))
+    |> Enum.filter(&stream_endpoint_accepts?(&1.provider))
     |> SourceBadges.distinct_copies(content.id)
     |> serialize(content.id, &Serializer.serialize_source/2)
   end
@@ -82,7 +82,6 @@ defmodule StreamixWeb.Catalog.Sources do
   # copy is offered on the same terms as the episodes it would play.
   defp stream_endpoint_accepts?(provider) do
     provider.visibility in [:global, :public] and provider.is_active == true and
-      provider.health_status != :degraded and
       provider.provider_type not in [:torrent, "torrent", :embed, "embed"]
   end
 end
