@@ -70,7 +70,7 @@ defmodule Streamix.Iptv.Series do
   @fields ~w(series_id name title year cover rating
              plot youtube_trailer tmdb_id tagline
              content_rating provider_id gindex_path catalog_item_id
-             tmdb_searched_at tmdb_miss_reason anilist_id
+             tmdb_searched_at tmdb_miss_reason tmdb_details_at anilist_id
              tomato_id dub_available)a
 
   def changeset(series, attrs) do

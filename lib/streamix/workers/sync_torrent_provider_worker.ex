@@ -7,7 +7,7 @@ defmodule Streamix.Workers.SyncTorrentProviderWorker do
   by `Streamix.Torrent.sources/0`.
 
   Queue: `:torrent_sync`. Triggered nightly by the Oban cron plugin.
-  Mirrors `Streamix.Workers.SyncGindexProviderWorker`.
+  Mirrors `Streamix.Workers.SyncAnimezeyProviderWorker`.
   """
 
   use Oban.Worker,

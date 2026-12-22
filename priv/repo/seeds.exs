@@ -239,15 +239,13 @@ else
   IO.puts("→ Skipping IPTV provider (env vars not configured)")
 end
 
-# GIndex provider is created by Application.init_system_providers/0 at
-# boot — before any user exists — so it lands with user_id = NULL.
-# Reattach it to the admin now that we know who owns the box. Pure
-# UPDATE, no resync: the GIndex orchestrator does its own scheduling.
-alias Streamix.Iptv.GIndexProvider
+# Animezey is created during application bootstrap before any user exists.
+# Reattach it to the admin now that the administrator is known; no resync runs here.
+alias Streamix.Iptv.AnimezeyProvider
 
-case GIndexProvider.get() do
+case AnimezeyProvider.get() do
   nil ->
-    IO.puts("→ GIndex provider not configured (set GINDEX_URL)")
+    IO.puts("→ Animezey provider not configured (set ANIMEZEY_ENABLED=true)")
 
   %Provider{user_id: nil} = provider ->
     {:ok, updated} =
@@ -255,10 +253,10 @@ case GIndexProvider.get() do
       |> Ecto.Changeset.change(user_id: admin.id)
       |> Repo.update()
 
-    IO.puts("✓ GIndex provider linked to admin: #{updated.name} (owner=#{admin.email})")
+    IO.puts("✓ Animezey provider linked to admin: #{updated.name} (owner=#{admin.email})")
 
   %Provider{} = provider ->
-    IO.puts("✓ GIndex provider already owned: #{provider.name} (user_id=#{provider.user_id})")
+    IO.puts("✓ Animezey provider already owned: #{provider.name} (user_id=#{provider.user_id})")
 end
 
 # Same idempotent reattach for the Torrent aggregator provider — it's

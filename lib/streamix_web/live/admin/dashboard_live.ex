@@ -81,9 +81,9 @@ defmodule StreamixWeb.Admin.DashboardLive do
             detail={"#{@operations.torrent.active_torrents} torrents ativos"}
           />
           <.operation_card
-            label="Cota GIndex"
-            status={quota_status(@operations.gindex.quota)}
-            detail={format_quota(@operations.gindex.quota)}
+            label="Cota Animezey"
+            status={quota_status(@operations.animezey.quota)}
+            detail={format_quota(@operations.animezey.quota)}
           />
           <.operation_card
             label="Oban"

@@ -19,7 +19,7 @@ defmodule Streamix.CredoChecks.ContextBoundary do
 
   alias Credo.IssueMeta
 
-  @contexts ~w(Access Accounts AI Billing Gindex Iptv Qoe Queue Subtitles Torrent WatchParty)a
+  @contexts ~w(Access Accounts AI Animezey Billing Iptv Qoe Queue Subtitles Torrent WatchParty)a
 
   # Temporary debt register. Schema access remains necessary in workers that
   # own Ecto queries; move those queries behind context entrypoints before
@@ -38,10 +38,6 @@ defmodule Streamix.CredoChecks.ContextBoundary do
   # default and makes the remaining migration debt reviewable.
   @worker_service_allowlist ~w(
     Streamix.AI.SemanticSearch
-    Streamix.Gindex.AnimeMatcher
-    Streamix.Gindex.ReleaseParser
-    Streamix.Gindex.TmdbMatcher
-    Streamix.Gindex.TomatoMatcher
     Streamix.Iptv.TmdbClient
   )
 

@@ -17,7 +17,7 @@ defmodule StreamixWeb.Gindex.MovieDetailLiveTest do
   end
 
   test "patching a detail URL reloads the selected content", %{conn: conn, user: user} do
-    provider = provider_fixture(user, %{provider_type: :gindex})
+    provider = provider_fixture(user, %{provider_type: :animezey})
 
     first =
       movie_fixture(provider, %{
@@ -41,7 +41,7 @@ defmodule StreamixWeb.Gindex.MovieDetailLiveTest do
   end
 
   test "lists the other Drive copies of the title as versions", %{conn: conn, user: user} do
-    provider = provider_fixture(user, %{provider_type: :gindex})
+    provider = provider_fixture(user, %{provider_type: :animezey})
 
     shown =
       movie_fixture(provider, %{

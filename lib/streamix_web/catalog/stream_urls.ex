@@ -190,10 +190,10 @@ defmodule StreamixWeb.Catalog.StreamUrls do
   # streams from a dedicated nginx hop at `gindex.mahina.fun`. The
   # nginx side hits our resolve-only endpoint over the tunnel, gets the
   # `download.aspx` URL, and pumps bytes back to the player without
-  # ever touching the BEAM. Falsy `:gindex_direct_proxy_url` disables
+  # ever touching the BEAM. Falsy `:animezey_direct_proxy_url` disables
   # the direct route — useful in dev where we don't run nginx.
   defp gindex_direct_url(token) do
-    case Application.get_env(:streamix, :gindex_direct_proxy_url) do
+    case Application.get_env(:streamix, :animezey_direct_proxy_url) do
       base when is_binary(base) and base != "" ->
         normalized = String.trim_trailing(base, "/")
         "#{normalized}/stream?token=#{URI.encode_www_form(token)}"

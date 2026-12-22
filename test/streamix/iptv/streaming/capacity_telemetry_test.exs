@@ -28,13 +28,13 @@ defmodule Streamix.Iptv.Streaming.CapacityTelemetryTest do
     capture_log(fn ->
       CapacityTelemetry.refused(:live, provider_id: 3)
       CapacityTelemetry.refused(:live, provider_id: 3)
-      CapacityTelemetry.refused(:gindex_quota)
+      CapacityTelemetry.refused(:animezey_quota)
     end)
 
     now = CapacityTelemetry.summary()
 
     assert now[:live] - Map.get(before, :live, 0) == 2
-    assert now[:gindex_quota] - Map.get(before, :gindex_quota, 0) == 1
+    assert now[:animezey_quota] - Map.get(before, :animezey_quota, 0) == 1
   end
 
   test "an unknown cause is bucketed instead of crashing the handler" do

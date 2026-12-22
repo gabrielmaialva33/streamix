@@ -182,8 +182,8 @@ end
 # TMDB API configuration (optional, for enriched movie metadata).
 #
 # The default profile (`:streamix, :tmdb`) is used for Xtream ingestion.
-# The `:gindex` profile can override the api_token to isolate its quota.
-# `GINDEX_TMDB_API_TOKEN` feeds that profile.
+# The `:animezey` profile can override the api_token to isolate its quota.
+# `ANIMEZEY_TMDB_API_TOKEN` feeds that profile.
 if tmdb_token = get_env.("TMDB_API_TOKEN") do
   config :streamix, :tmdb,
     enabled: true,
@@ -192,21 +192,21 @@ else
   config :streamix, :tmdb, enabled: false
 end
 
-# Pool of TMDB tokens for the `:gindex` profile. Round-robin rotation
+# Pool of TMDB tokens for the `:animezey` profile. Round-robin rotation
 # (see `Streamix.Iptv.TmdbTokenPool`) triples effective throughput and
 # gives retries a different bucket to fall back to when one token hits
 # TMDB's per-token rate ceiling. `api_token` is kept as the first element
 # so callers that read the flat field (e.g. `enabled?/1`) still work.
-gindex_tmdb_tokens =
-  ["GINDEX_TMDB_API_TOKEN", "GINDEX_TMDB_API_TOKEN_2", "GINDEX_TMDB_API_TOKEN_3"]
+animezey_tmdb_tokens =
+  ["ANIMEZEY_TMDB_API_TOKEN", "ANIMEZEY_TMDB_API_TOKEN_2", "ANIMEZEY_TMDB_API_TOKEN_3"]
   |> Enum.map(get_env)
   |> Enum.filter(&(is_binary(&1) and &1 != ""))
 
-if gindex_tmdb_tokens != [] do
-  config :streamix, :tmdb_gindex,
+if animezey_tmdb_tokens != [] do
+  config :streamix, :tmdb_animezey,
     enabled: true,
-    api_token: List.first(gindex_tmdb_tokens),
-    api_tokens: gindex_tmdb_tokens
+    api_token: List.first(animezey_tmdb_tokens),
+    api_tokens: animezey_tmdb_tokens
 end
 
 # Image resize proxy — cache dir is a volume on the VPS so restarts
@@ -214,55 +214,37 @@ end
 config :streamix, StreamixWeb.Api.V1.ImageResizeController,
   cache_dir: get_env.("IMAGE_CACHE_DIR") || "/app/data/image_cache"
 
-# GIndex daily safety budget. Background ingestion stops before the hard limit
-# so interactive download-link resolution retains guaranteed capacity.
-gindex_daily_limit =
-  RuntimeConfig.integer!("GINDEX_DAILY_LIMIT", get_env.("GINDEX_DAILY_LIMIT"), 8_000, min: 1)
+# Animezey daily safety budget. Background ingestion stops before the hard
+# limit so interactive ticket resolution retains guaranteed capacity.
+animezey_daily_limit =
+  RuntimeConfig.integer!("ANIMEZEY_DAILY_LIMIT", get_env.("ANIMEZEY_DAILY_LIMIT"), 8_000, min: 1)
 
-gindex_playback_reserve =
+animezey_playback_reserve =
   RuntimeConfig.integer!(
-    "GINDEX_PLAYBACK_RESERVE",
-    get_env.("GINDEX_PLAYBACK_RESERVE"),
+    "ANIMEZEY_PLAYBACK_RESERVE",
+    get_env.("ANIMEZEY_PLAYBACK_RESERVE"),
     1_000,
     min: 0
   )
 
-if gindex_playback_reserve >= gindex_daily_limit do
-  raise ArgumentError, "GINDEX_PLAYBACK_RESERVE must be lower than GINDEX_DAILY_LIMIT"
+if animezey_playback_reserve >= animezey_daily_limit do
+  raise ArgumentError, "ANIMEZEY_PLAYBACK_RESERVE must be lower than ANIMEZEY_DAILY_LIMIT"
 end
 
-config :streamix, Streamix.Gindex.QuotaGuard,
-  daily_limit: gindex_daily_limit,
-  playback_reserve: gindex_playback_reserve
+config :streamix, Streamix.Animezey.QuotaGuard,
+  daily_limit: animezey_daily_limit,
+  playback_reserve: animezey_playback_reserve
 
-# GIndex pacer budgets (requests-per-second). Tunable from the env
-# without a code change — useful when upstream capacity changes.
-config :streamix, Streamix.Gindex.Pacer,
-  # The third-party Workers expose neither account usage nor reserved
-  # capacity to us. Production probing found 1 q/s stable while higher
-  # rates caused cascading 500/503 responses. Override GINDEX_GDRIVE_RPS
-  # only when the upstream capacity is known.
-  gdrive: RuntimeConfig.integer!("GINDEX_GDRIVE_RPS", get_env.("GINDEX_GDRIVE_RPS"), 1, min: 1),
-  tmdb_gindex: RuntimeConfig.integer!("GINDEX_TMDB_RPS", get_env.("GINDEX_TMDB_RPS"), 10, min: 1),
-  anilist:
-    RuntimeConfig.integer!("GINDEX_ANILIST_RPS", get_env.("GINDEX_ANILIST_RPS"), 1, min: 1),
-  tomato: RuntimeConfig.integer!("GINDEX_TOMATO_RPS", get_env.("GINDEX_TOMATO_RPS"), 2, min: 1)
-
-config :streamix, Streamix.Gindex.Pagination,
-  delay_ms:
+config :streamix, Streamix.Animezey.Pacer,
+  requests_per_second:
     RuntimeConfig.integer!(
-      "GINDEX_PAGE_DELAY_MS",
-      get_env.("GINDEX_PAGE_DELAY_MS"),
-      5_000,
-      min: 0
+      "ANIMEZEY_REQUESTS_PER_SECOND",
+      get_env.("ANIMEZEY_REQUESTS_PER_SECOND"),
+      1,
+      min: 1
     ),
-  jitter_ms:
-    RuntimeConfig.integer!(
-      "GINDEX_PAGE_JITTER_MS",
-      get_env.("GINDEX_PAGE_JITTER_MS"),
-      1_000,
-      min: 0
-    )
+  tmdb_requests_per_second:
+    RuntimeConfig.integer!("ANIMEZEY_TMDB_RPS", get_env.("ANIMEZEY_TMDB_RPS"), 10, min: 1)
 
 # TomatoAnimes API — bearer token provides access to search + metadata
 # endpoints (https://edge.betomato.com/v2). Disabled when the env var
@@ -276,64 +258,34 @@ else
   config :streamix, :tomato, enabled: false
 end
 
-# GIndex provider configuration (Google Drive Index for movies/series/animes).
-# Paths are configured via gindex_drives on the provider record.
-if RuntimeConfig.boolean!("GINDEX_ENABLED", get_env.("GINDEX_ENABLED"), false) do
-  validate_gindex_url = fn url ->
-    url = String.trim(url)
-    uri = URI.parse(url)
+# Animezey uses an operator-injected session. Automated Turnstile solving is
+# deliberately not configured here: headless browsers are rejected upstream.
+if RuntimeConfig.boolean!("ANIMEZEY_ENABLED", get_env.("ANIMEZEY_ENABLED"), false) do
+  animezey_url = get_env.("ANIMEZEY_URL") || "https://animezey.download"
+  animezey_uri = URI.parse(animezey_url)
 
-    if uri.scheme in ["http", "https"] and is_binary(uri.host) and uri.host != "" do
-      String.trim_trailing(url, "/")
-    else
-      raise ArgumentError, "invalid GIndex endpoint URL; expected an http(s) URL with a host"
-    end
+  unless animezey_uri.scheme in ["http", "https"] and is_binary(animezey_uri.host) and
+           animezey_uri.host != "" and is_nil(animezey_uri.userinfo) do
+    raise ArgumentError, "invalid ANIMEZEY_URL; expected an http(s) URL without userinfo"
   end
 
-  endpoints =
-    case get_env.("GINDEX_ENDPOINTS") do
-      value when is_binary(value) ->
-        value
-        |> RuntimeConfig.csv()
-        |> Enum.map(validate_gindex_url)
+  animezey_session_expires_at =
+    case get_env.("ANIMEZEY_SESSION_EXPIRES_AT") do
+      nil ->
+        nil
 
-      _ ->
-        []
+      value ->
+        RuntimeConfig.integer!("ANIMEZEY_SESSION_EXPIRES_AT", value, 0, min: 1)
     end
 
-  configured_url =
-    case get_env.("GINDEX_URL") do
-      url when is_binary(url) -> validate_gindex_url.(url)
-      _ -> nil
-    end
-
-  sync_url =
-    case get_env.("GINDEX_SYNC_URL") do
-      url when is_binary(url) -> validate_gindex_url.(url)
-      _ -> List.first(endpoints) || configured_url
-    end
-
-  stream_url =
-    case get_env.("GINDEX_STREAM_URL") do
-      url when is_binary(url) -> validate_gindex_url.(url)
-      _ -> configured_url
-    end
-
-  put_if_present = fn
-    config, _key, nil -> config
-    config, key, value -> Keyword.put(config, key, value)
-  end
-
-  gindex_config =
-    [enabled: true]
-    |> put_if_present.(:url, sync_url)
-    |> put_if_present.(:sync_url, sync_url)
-    |> put_if_present.(:stream_url, stream_url)
-    |> put_if_present.(:endpoints, if(endpoints == [], do: nil, else: endpoints))
-
-  config :streamix, :gindex_provider, gindex_config
+  config :streamix, :animezey_provider,
+    enabled: true,
+    url: String.trim_trailing(animezey_url, "/"),
+    session_cookie: get_env.("ANIMEZEY_SESSION_COOKIE"),
+    session_token: get_env.("ANIMEZEY_SESSION_TOKEN"),
+    session_expires_at: animezey_session_expires_at
 else
-  config :streamix, :gindex_provider, enabled: false
+  config :streamix, :animezey_provider, enabled: false
 end
 
 # Torrent aggregator provider. Off by default — it requires an rqbit
@@ -739,7 +691,7 @@ if config_env() != :test and
       virtual_host: get_env.("RABBITMQ_VHOST") || "/"
     ],
     broadway: [
-      # Keep at 1 to avoid GIndex rate limiting (tasks run sequentially)
+      # Keep at 1 to avoid Animezey rate limiting (tasks run sequentially)
       processor_concurrency:
         RuntimeConfig.integer!(
           "BROADWAY_CONCURRENCY",
@@ -855,24 +807,24 @@ config :streamix,
   tmdb_proxy_url: get_env.("TMDB_PROXY_URL") || "https://tmdb.mahina.fun",
   imgmxa_proxy_url: get_env.("IMGMXA_PROXY_URL") || "https://imgmxa.mahina.fun",
   image_proxy_url: get_env.("IMAGE_PROXY_URL") || "https://img.mahina.fun",
-  # Public hostname of the GIndex direct-stream nginx proxy. Catalog
-  # URLs for GIndex content point straight at it instead of
+  # Public hostname of the Animezey direct-stream nginx proxy. Catalog
+  # URLs for Animezey content point straight at it instead of
   # `/api/stream/proxy`, so 4K MKV bytes never traverse the BEAM and
   # we sidestep Cloudflare's 524 origin timeout. Falsy disables the
   # direct route and keeps the legacy proxy flow.
-  gindex_direct_proxy_url: get_env.("GINDEX_DIRECT_PROXY_URL"),
+  animezey_direct_proxy_url: get_env.("ANIMEZEY_DIRECT_PROXY_URL"),
   # Shared secret presented by the gindex nginx to the resolve-only
   # endpoint via `X-Internal-Auth`. Required for the direct route to
   # function — when unset the controller responds with 401 and the
   # nginx Lua falls back through its error handler.
-  gindex_resolve_secret: get_env.("GINDEX_RESOLVE_SECRET"),
-  # Opt the browser into the avbridge engine for GIndex MKV/HEVC.
+  animezey_resolve_secret: get_env.("ANIMEZEY_RESOLVE_SECRET"),
+  # Opt the browser into the avbridge engine for Animezey MKV/HEVC.
   # Preferred path: lighter bundle, MIT, does not need
   # SharedArrayBuffer. The hook falls back to AVPlayer if init
   # fails (e.g. the runtime cannot decode HEVC via WebCodecs).
   feature_avbridge:
     RuntimeConfig.boolean!("FEATURE_AVBRIDGE", get_env.("FEATURE_AVBRIDGE"), false),
-  # Opt the browser into the h265web.js engine for GIndex MKV/HEVC
+  # Opt the browser into the h265web.js engine for Animezey MKV/HEVC
   # content. Alternate GPU path; needs SAB + COOP+COEP headers to
   # actually run multi-threaded decode (without them the SDK boots
   # but the AudioContext/decoder pipeline never starts). Off by

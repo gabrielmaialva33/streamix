@@ -274,7 +274,7 @@ defmodule StreamixWeb.Api.V1.CatalogControllerTest do
       conn: conn,
       provider: global
     } do
-      gindex = global_provider_fixture(%{name: "Drive", provider_type: :gindex})
+      gindex = global_provider_fixture(%{name: "Drive", provider_type: :animezey})
 
       _global_movie = public_movie!(global, %{name: "Scoped Search Movie"})
       drive_movie = public_movie!(gindex, %{name: "Scoped Search Movie"})
@@ -283,12 +283,12 @@ defmodule StreamixWeb.Api.V1.CatalogControllerTest do
 
       response =
         conn
-        |> get(~p"/api/v1/catalog/search?q=Scoped%20Search&provider_type=gindex")
+        |> get(~p"/api/v1/catalog/search?q=Scoped%20Search&provider_type=animezey")
         |> json_response(200)
 
       assert response["meta"]["filters"] == %{
                "provider_id" => nil,
-               "provider_type" => "gindex"
+               "provider_type" => "animezey"
              }
 
       assert Enum.map(response["data"]["movies"], & &1["id"]) == [drive_movie.id]
@@ -441,7 +441,7 @@ defmodule StreamixWeb.Api.V1.CatalogControllerTest do
       owner = user_fixture()
       fallback = provider_fixture(owner, %{name: "Fallback", visibility: :public})
       private = provider_fixture(owner, %{name: "Private"})
-      gindex = global_provider_fixture(%{name: "Drive", provider_type: :gindex})
+      gindex = global_provider_fixture(%{name: "Drive", provider_type: :animezey})
 
       _global_movie = public_movie!(global, %{name: "Global Movie"})
       fallback_movie = public_movie!(fallback, %{name: "Fallback Movie"})
@@ -459,11 +459,11 @@ defmodule StreamixWeb.Api.V1.CatalogControllerTest do
 
       gindex_response =
         conn
-        |> get(~p"/api/v1/catalog/movies?provider_type=gindex")
+        |> get(~p"/api/v1/catalog/movies?provider_type=animezey")
         |> json_response(200)
 
       assert gindex_response["meta"]["pagination"]["total"] == 1
-      assert [%{"id" => id, "provider" => %{"type" => "gindex"}}] = gindex_response["data"]
+      assert [%{"id" => id, "provider" => %{"type" => "animezey"}}] = gindex_response["data"]
       assert id == gindex_movie.id
 
       private_response =
@@ -550,7 +550,7 @@ defmodule StreamixWeb.Api.V1.CatalogControllerTest do
     end
 
     test "scopes both the hero and catalog counts to one provider", %{conn: conn} do
-      gindex = global_provider_fixture(%{name: "Drive", provider_type: :gindex})
+      gindex = global_provider_fixture(%{name: "Drive", provider_type: :animezey})
       movie = public_movie!(gindex, %{name: "Drive Hero"})
 
       response =
@@ -843,7 +843,7 @@ defmodule StreamixWeb.Api.V1.CatalogControllerTest do
     end
 
     test "filters curated shelves by provider", %{conn: conn} do
-      gindex = global_provider_fixture(%{name: "Drive", provider_type: :gindex})
+      gindex = global_provider_fixture(%{name: "Drive", provider_type: :animezey})
       drive = public_movie!(gindex, %{name: "Drive Top", rating: Decimal.new("9.9")})
 
       response =

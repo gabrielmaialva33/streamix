@@ -221,12 +221,12 @@ defmodule StreamixWeb.StreamTokenTest do
     assert {:error, :unauthorized} = StreamToken.verify_and_get_url(token)
   end
 
-  test "gindex movie token resolves the cached download url instead of xtream path" do
+  test "animezey movie token resolves the cached download url instead of xtream path" do
     owner = user_fixture()
 
     provider =
       provider_fixture(owner, %{
-        provider_type: :gindex,
+        provider_type: :animezey,
         url: "http://127.0.0.1:65535",
         gindex_url: "http://127.0.0.1:65535",
         username: nil,
@@ -237,13 +237,10 @@ defmodule StreamixWeb.StreamTokenTest do
 
     movie =
       movie_fixture(provider, %{
-        gindex_path: "/1:/Filmes/movie.mp4"
+        gindex_path: "z1_movie",
+        gindex_url_cached: cached_url,
+        gindex_url_expires_at: DateTime.add(DateTime.utc_now(:second), 900, :second)
       })
-
-    :ets.insert(
-      :gindex_url_cache,
-      {{:movie, movie.id}, cached_url, System.monotonic_time(:millisecond) + :timer.minutes(30)}
-    )
 
     token = StreamToken.sign_movie(movie.id, owner.id)
 

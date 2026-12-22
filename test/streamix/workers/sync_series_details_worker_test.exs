@@ -50,7 +50,7 @@ defmodule Streamix.Workers.SyncSeriesDetailsWorkerTest do
     series: series
   } do
     successful =
-      global_provider_fixture(%{provider_type: :gindex})
+      global_provider_fixture(%{provider_type: :animezey})
       |> series_content_fixture()
 
     Req.Test.stub(__MODULE__, &Plug.Conn.send_resp(&1, 403, "denied"))

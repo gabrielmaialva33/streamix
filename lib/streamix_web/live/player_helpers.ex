@@ -470,7 +470,7 @@ defmodule StreamixWeb.PlayerHelpers do
   end
 
   defp build_gindex_stream_url(token) do
-    case Application.get_env(:streamix, :gindex_direct_proxy_url) do
+    case Application.get_env(:streamix, :animezey_direct_proxy_url) do
       base when is_binary(base) and base != "" ->
         "#{String.trim_trailing(base, "/")}/stream?token=#{URI.encode_www_form(token)}"
 

@@ -25,6 +25,6 @@ defmodule Streamix.QueueTest do
              Queue.enqueue(:iptv_movies, %{provider_id: 7})
 
     assert {:error, :rabbitmq_disabled} =
-             Queue.enqueue_sync(%{type: :gindex_movies, provider_id: 7, path: "/movies/"})
+             Queue.enqueue_sync(%{type: :animezey_full_sync, provider_id: 7})
   end
 end

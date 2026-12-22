@@ -108,10 +108,9 @@ defmodule Streamix.Application do
         # segments wait here for the player, and concurrent viewers share one
         # upstream fetch per segment.
         Streamix.Hls.SegmentCache,
-        # GIndex endpoint manager (multi-endpoint failover)
-        Streamix.Gindex.EndpointManager,
-        # GIndex URL cache
-        Streamix.Gindex.UrlCache,
+        # Operator-injected Animezey session and expiring download tickets.
+        Streamix.Animezey.Session,
+        Streamix.Animezey.UrlCache,
         # Provider capabilities, per-media health and upstream connection leases.
         Streamix.Iptv.Streaming.ProviderRuntime,
         # Xtream circuit breaker (Netflix-style resilience)
@@ -253,16 +252,16 @@ defmodule Streamix.Application do
     # Force IPv4-only resolution. The Docker default bridge network has
     # no IPv6 connectivity, but the BEAM resolver otherwise prefers AAAA
     # for dual-stack hosts (Cloudflare Workers, Stripe, TMDB) and Mint
-    # surfaces the failed connect as :nxdomain, killing GIndex sync.
+    # surfaces the failed connect as :nxdomain, killing Animezey sync.
     :inet_db.set_inet6(false)
 
     # Disable BEAM DNS cache entirely. We hit a class of failures where a
     # transient :nxdomain (e.g. the Docker embedded resolver hiccupping
     # for one heartbeat) gets cached with the negative SOA TTL of the
-    # zone — for *.workers.dev that ttl can be tens of minutes — and
+    # zone — for the upstream CDN that ttl can be tens of minutes — and
     # locks every Finch checkout into :nxdomain even though the upstream
     # is healthy again. Cache size 0 forces a fresh lookup per connect,
-    # which is fine: GIndex pacing already throttles the request rate
+    # which is fine: Animezey pacing already throttles the request rate
     # and Cloudflare's anycast resolver is sub-ms.
     :inet_db.set_cache_size(0)
     :inet_db.set_cache_refresh(60_000)

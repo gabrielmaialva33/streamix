@@ -3,7 +3,6 @@ defmodule Streamix.RuntimeBootstrap do
 
   use GenServer
 
-  alias Streamix.Gindex.{SingleFlight, Telemetry}
   alias Streamix.Iptv.Streaming.CapacityTelemetry
 
   def start_link(opts) do
@@ -13,8 +12,6 @@ defmodule Streamix.RuntimeBootstrap do
   @impl true
   def init(_opts) do
     :ok = Streamix.Operations.setup()
-    :ok = SingleFlight.setup()
-    :ok = Telemetry.setup()
     :ok = CapacityTelemetry.setup()
 
     {:ok, %{}}

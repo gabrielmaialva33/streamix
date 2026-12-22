@@ -2,7 +2,7 @@ defmodule Streamix.Torrent do
   @moduledoc """
   Public facade for torrent ingestion and playback.
 
-  Mirrors `Streamix.Gindex` in shape: this module is the single
+  Mirrors `Streamix.Animezey` in shape: this module is the single
   entrypoint outside the `Streamix.Torrent.*` namespace, so the
   worker layer and any future LiveViews/controllers don't reach into
   internal sync modules directly.

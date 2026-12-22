@@ -14,7 +14,7 @@ application and REST API. The current tree includes:
 
 - password-based authentication and role-based access
 - personal providers plus optional system-wide global provider
-- optional GIndex ingestion for Google Drive-backed catalogs
+- optional Animezey ingestion for Google Drive-backed catalogs
 - live channels, movies, series, episodes, favorites, history, and watch progress
 - AI-assisted semantic search and recommendations when embeddings + Qdrant are configured
 - watch parties with synchronized playback, presence, and room chat
@@ -108,7 +108,7 @@ lib/streamix/
 ├── billing/                  # Plans, subscriptions, premium access rules
 ├── cache/                    # L1 ConCache and L2 Redis implementations
 ├── ecto/                     # Shared Ecto types
-├── gindex/                   # GIndex transport, parsing, matching, quota, and sync
+├── animezey/                 # Animezey session, mediaCatalog sync, quota, and download tickets
 ├── hls/                      # Shared HLS gateway: playlist rewrite, bounded fetch, registry
 ├── iptv/                     # Canonical catalog, providers, EPG, engagement, and streaming
 ├── programming/              # 24h stations: schedule, program builder, station servers
@@ -169,7 +169,7 @@ Delivery code (controllers, LiveViews, workers) calls these modules and nothing 
 | Playback    | `Streamix.Playback`   | Playability, source selection, failover, stream URLs, proxying  |
 | Providers   | `Streamix.Providers`  | Provider lifecycle, visibility, health, sync                    |
 | Guide       | `Streamix.Guide`      | EPG sync and TV-guide queries                                   |
-| GIndex      | `Streamix.Gindex`     | Drive discovery, quota-aware ingestion, and URL resolution      |
+| Animezey      | `Streamix.Animezey`     | Drive discovery, quota-aware ingestion, and URL resolution      |
 | Torrent     | `Streamix.Torrent`    | Torrent sources, catalog synchronization, and stream lifecycle  |
 | AI          | `Streamix.AI`         | Embeddings, semantic search, user analytics, Qdrant integration |
 | Billing     | `Streamix.Billing`    | Plans, subscriptions, premium access                            |
@@ -193,7 +193,7 @@ Main browser surfaces:
 - `/browse`, `/browse/movies`, `/browse/series`, `/browse/animes`
 - `/providers/...` personal provider management and scoped browsing
 - `/favorites`, `/history`
-- `/gindex/...` GIndex catalog pages
+- `/gindex/...` legacy URLs for the Animezey-backed catalog
 - `/party`, `/party/:invite_code`, `/party/:invite_code/watch`
 - `/watch/:type/:id` (`?station=slug&t=seconds` plays it as a 24h station)
 - `/stations`, `/stations/:slug` (24h stations; the slug tunes in at the current minute)
@@ -214,7 +214,7 @@ API surfaces under `/api/v1`:
 | `CleanupOrphanedDataWorker` | daily at 02:00                 | `default`        |
 | `SyncAllProvidersWorker`    | every 6h                       | `sync`           |
 | `SyncGlobalProviderWorker`  | every 4h                       | `sync`           |
-| `SyncGindexProviderWorker`  | daily at 03:00                 | `sync`           |
+| `SyncAnimezeyProviderWorker` | daily at 03:00, and at boot    | `animezey_sync`  |
 | `SyncEpgWorker`             | on demand                      | `sync`           |
 | `SyncDueEpgWorker`          | hourly at :40                  | `sync`           |
 | `SyncSeriesDetailsWorker`   | on demand                      | `series_details` |
@@ -312,18 +312,20 @@ API surfaces under `/api/v1`:
 
 - Auth is password-based with bcrypt. Do not document or implement magic links.
 - Provider credentials are stored via `Streamix.Iptv.EncryptedField`; never log or persist plaintext passwords.
-- All Xtream calls go through `Streamix.Iptv.XtreamClient`; all GIndex HTTP calls go through
-  `Streamix.Gindex.Client`.
-- **Context boundaries**: the modules in the Core Contexts table, plus `Streamix.Gindex`, `Streamix.Torrent`,
+- All Xtream calls go through `Streamix.Iptv.XtreamClient`; all Animezey HTTP calls go through
+  `Streamix.Animezey.Client`.
+- **Context boundaries**: the modules in the Core Contexts table, plus `Streamix.Animezey`, `Streamix.Torrent`,
   `Streamix.Embedplay` and `Streamix.Subtitles`, are the public entry points. **Never** `alias` a schema or
   sub-module of another context from web / LiveView / controller code (e.g. `alias Streamix.Iptv.Movie` is wrong —
   call `Streamix.Catalog.get_movie!/1` instead). Same rule applies between contexts: `Access` does not
   `alias Streamix.Iptv.Provider` — it goes through `Streamix.Providers.get_provider/1`. Internals under
-  `Streamix.Iptv.*`, `Streamix.Gindex.*`, `Streamix.Torrent.*` may be reorganised at will; only the boundary is
+  `Streamix.Iptv.*`, `Streamix.Animezey.*`, `Streamix.Torrent.*` may be reorganised at will; only the boundary is
   stable. A new public function goes on the boundary that owns it — never on a second boundary.
 - Do not consume single-use IPTV tokens while resolving redirect chains. Use the existing manual redirect approach.
 - RabbitMQ is optional. Respect `RABBITMQ_ENABLED`; the default path is Oban.
-- GIndex is rate-limited hard. Keep sequential behavior where the code expects it.
+- Animezey is rate-limited hard. Keep sequential behavior where the code expects it. Its Turnstile session is
+  operator-injected (`ANIMEZEY_SESSION_COOKIE`); do not add a headless-browser bypass. `403 SESSION_REQUIRED`
+  invalidates the cached credentials and marks the provider degraded until the operator renews them.
 - The TV app was extracted from this repository. Do not add docs or code assuming an in-repo Tizen frontend.
 - Do not bypass `StreamixWeb.StreamToken` or leak final upstream URLs to browsers. The single,
   owner-approved exception is direct-client playback: only for providers with the operator-only

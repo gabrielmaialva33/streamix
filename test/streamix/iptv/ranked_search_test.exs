@@ -63,7 +63,7 @@ defmodule Streamix.Iptv.RankedSearchTest do
     end
 
     test "collapses provider variants and honors provider filters", %{provider: provider} do
-      gindex = global_provider_fixture(%{name: "Drive", provider_type: :gindex})
+      gindex = global_provider_fixture(%{name: "Drive", provider_type: :animezey})
 
       xtream =
         movie_fixture(provider, %{
@@ -89,7 +89,7 @@ defmodule Streamix.Iptv.RankedSearchTest do
              ) == [xtream.id]
 
       assert Enum.map(
-               Streamix.Search.search_public_movies("Canonical Search", provider_type: :gindex),
+               Streamix.Search.search_public_movies("Canonical Search", provider_type: :animezey),
                & &1.id
              ) == [drive.id]
     end

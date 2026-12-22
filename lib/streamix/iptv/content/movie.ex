@@ -90,7 +90,7 @@ defmodule Streamix.Iptv.Movie do
              plot container_extension duration_secs tmdb_id imdb_id
              youtube_trailer tagline content_rating provider_id catalog_item_id
              gindex_path gindex_url_cached gindex_url_expires_at
-             tmdb_searched_at tmdb_miss_reason)a
+             tmdb_searched_at tmdb_miss_reason tmdb_details_at)a
 
   def changeset(movie, attrs) do
     movie

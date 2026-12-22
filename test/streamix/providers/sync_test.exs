@@ -5,7 +5,7 @@ defmodule Streamix.Providers.SyncTest do
   import Streamix.IptvFixtures
 
   test "rejects a segmented sync for a non-Xtream provider before any upstream request" do
-    provider = global_provider_fixture(%{provider_type: :gindex})
+    provider = global_provider_fixture(%{provider_type: :animezey})
 
     assert {:error, :not_xtream_provider} =
              Streamix.Providers.sync_provider_section(provider, :movies)

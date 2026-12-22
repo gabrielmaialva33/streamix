@@ -90,7 +90,7 @@ defmodule StreamixWeb.Content.HelperComponents do
         present(Map.get(episode, :name)) ||
         "Episódio #{Map.get(episode, :episode_num) || Map.get(episode, :num) || "?"}"
 
-    case Streamix.Gindex.clean_episode_title(raw) do
+    case Streamix.Animezey.clean_episode_title(raw) do
       "" -> raw
       cleaned -> cleaned
     end

@@ -20,7 +20,7 @@ defmodule Streamix.Workers.SyncProviderWorker do
     unique: [period: 300, keys: [:provider_id]]
 
   alias Streamix.Providers
-  alias Streamix.Workers.SyncGindexProviderWorker
+  alias Streamix.Workers.SyncAnimezeyProviderWorker
   alias Streamix.Workers.SyncTorrentProviderWorker
 
   require Logger
@@ -35,18 +35,18 @@ defmodule Streamix.Workers.SyncProviderWorker do
       nil ->
         {:error, :provider_not_found}
 
-      %{provider_type: :gindex} = provider ->
+      %{provider_type: :animezey} = provider ->
         # Defensive re-route: GIndex must always go through the dispatcher
-        # (`SyncGindexProviderWorker`). Stale cron jobs, legacy enqueues
+        # (`SyncAnimezeyProviderWorker`). Stale cron jobs, legacy enqueues
         # or manual `Oban.insert` calls landing here would otherwise run
-        # `Gindex.Sync.sync_provider/1`, the monolithic single-shot path
+        # `Animezey.Sync.sync_provider/1`, the monolithic single-shot path
         # that times out on catalogs with 10k+ titles.
         Logger.info(
-          "[SyncProviderWorker] redispatching gindex provider #{provider.id} to GIndex dispatcher"
+          "[SyncProviderWorker] redispatching animezey provider #{provider.id} to GIndex dispatcher"
         )
 
         %{"provider_id" => provider.id}
-        |> SyncGindexProviderWorker.new()
+        |> SyncAnimezeyProviderWorker.new()
         |> Oban.insert()
 
         :ok

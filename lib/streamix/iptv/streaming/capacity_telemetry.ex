@@ -18,7 +18,7 @@ defmodule Streamix.Iptv.Streaming.CapacityTelemetry do
 
   @table :streamix_capacity_refusals
   @event [:streamix, :stream_proxy, :capacity_exhausted]
-  @dimensions [:live, :vod, :gindex_quota, :gindex_rate_limited, :unknown]
+  @dimensions [:live, :vod, :animezey_quota, :animezey_rate_limited, :unknown]
 
   @doc """
   Emits a capacity refusal.

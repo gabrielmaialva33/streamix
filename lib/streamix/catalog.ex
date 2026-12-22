@@ -191,13 +191,17 @@ defmodule Streamix.Catalog do
     to: Streamix.Iptv.Content.TrackMetadata,
     as: :put
 
-  defdelegate upsert_gindex_movies(provider_id, entries, opts),
-    to: Streamix.Iptv.Content.GindexIngest,
+  defdelegate upsert_animezey_movies(provider_id, entries, opts),
+    to: Streamix.Iptv.Content.AnimezeyIngest,
     as: :upsert_movies
 
-  defdelegate upsert_gindex_series(provider_id, entries, opts),
-    to: Streamix.Iptv.Content.GindexIngest,
+  defdelegate upsert_animezey_series(provider_id, entries, opts),
+    to: Streamix.Iptv.Content.AnimezeyIngest,
     as: :upsert_series
+
+  defdelegate mark_animezey_stale(provider_id, sync_started_at),
+    to: Streamix.Iptv.Content.AnimezeyIngest,
+    as: :mark_stale
 
   defdelegate sync_series_details(series), to: Streamix.Iptv.Sync
   defdelegate list_games(user_id, opts \\ []), to: Streamix.Iptv.Games, as: :list

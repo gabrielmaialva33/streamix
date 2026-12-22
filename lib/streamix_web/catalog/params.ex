@@ -6,7 +6,7 @@ defmodule StreamixWeb.Catalog.Params do
   @allowed_sorts ~w(rating_desc created_desc year_desc name_asc)
   @provider_types %{
     "embedplay" => :embedplay,
-    "gindex" => :gindex,
+    "animezey" => :animezey,
     "torrent" => :torrent,
     "xtream" => :xtream
   }

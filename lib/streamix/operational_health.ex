@@ -9,7 +9,7 @@ defmodule Streamix.OperationalHealth do
   """
 
   alias Ecto.Adapters.SQL
-  alias Streamix.{AI, BuildInfo, Embedplay, Gindex, Providers, Repo, Torrent}
+  alias Streamix.{AI, Animezey, BuildInfo, Embedplay, Providers, Repo, Torrent}
 
   @check_timeout :timer.seconds(6)
   @required_checks [:database, :redis]
@@ -23,7 +23,7 @@ defmodule Streamix.OperationalHealth do
         database: &check_database/0,
         redis: &check_redis/0,
         providers: &check_providers/0,
-        gindex: &check_gindex/0,
+        animezey: &check_animezey/0,
         semantic_search: &check_semantic_search/0,
         torrent: &check_torrent/0,
         embedplay: &check_embedplay/0
@@ -89,7 +89,7 @@ defmodule Streamix.OperationalHealth do
 
     degraded_count =
       Enum.sum(
-        for status <- ~w(failed partial paused_quota paused_upstream),
+        for status <- ~w(failed partial paused_quota paused_upstream session_required),
             do: Map.get(counts, status, 0)
       )
 
@@ -102,56 +102,36 @@ defmodule Streamix.OperationalHealth do
     :exit, _ -> %{status: :unavailable, counts: %{}}
   end
 
-  defp check_gindex do
-    quota = Gindex.quota_status()
-    upstream = Gindex.upstream_status()
-    sync_state = gindex_sync_state(quota, upstream.sync)
-    playback_state = gindex_playback_state(quota, upstream.playback)
-    state = gindex_state(sync_state, playback_state, quota)
+  defp check_animezey do
+    if Animezey.enabled?() do
+      quota = Animezey.quota_status()
+      session = Animezey.session_status()
 
-    quota
-    |> Map.take([
-      :count,
-      :limit,
-      :remaining,
-      :percent,
-      :background_limit,
-      :background_remaining,
-      :background_percent,
-      :playback_reserve
-    ])
-    |> Map.put(:state, state)
-    |> Map.put(:sync_state, sync_state)
-    |> Map.put(:playback_state, playback_state)
-    |> Map.put(:upstream, upstream)
-    |> Map.put(:status, if(state == :available, do: :ok, else: :degraded))
-    |> maybe_put_quota_resume(quota)
+      state =
+        cond do
+          not session.configured or session.expired -> :session_required
+          quota.remaining == 0 -> :playback_unavailable
+          quota.background_remaining == 0 -> :background_paused
+          true -> :available
+        end
+
+      quota
+      |> Map.take([:count, :limit, :remaining, :background_remaining, :playback_reserve])
+      |> Map.put(:state, state)
+      |> Map.put(:session, session)
+      |> Map.put(:status, if(state == :available, do: :ok, else: :degraded))
+      |> maybe_put_quota_resume(quota)
+    else
+      %{status: :disabled, state: :disabled}
+    end
   rescue
-    _ -> %{status: :degraded, state: :unknown}
+    _error -> %{status: :degraded, state: :unknown}
   catch
-    :exit, _ -> %{status: :degraded, state: :unknown}
-  end
-
-  defp gindex_sync_state(%{background_remaining: 0}, _upstream), do: :paused
-  defp gindex_sync_state(_quota, %{state: :available}), do: :available
-  defp gindex_sync_state(_quota, _upstream), do: :unavailable
-
-  defp gindex_playback_state(%{remaining: 0}, _upstream), do: :unavailable
-  defp gindex_playback_state(_quota, %{state: :available}), do: :available
-  defp gindex_playback_state(_quota, _upstream), do: :unavailable
-
-  defp gindex_state(_sync_state, :unavailable, _quota), do: :playback_unavailable
-  defp gindex_state(:paused, :available, _quota), do: :background_paused
-  defp gindex_state(:unavailable, :available, _quota), do: :background_unavailable
-
-  defp gindex_state(:available, :available, quota) do
-    if quota.percent >= quota.warning_pct or quota.background_percent >= quota.warning_pct,
-      do: :warning,
-      else: :available
+    :exit, _reason -> %{status: :degraded, state: :unknown}
   end
 
   defp maybe_put_quota_resume(check, %{background_remaining: 0}) do
-    Map.put(check, :resumes_in_seconds, Gindex.seconds_until_quota_reset())
+    Map.put(check, :resumes_in_seconds, Animezey.seconds_until_quota_reset())
   end
 
   defp maybe_put_quota_resume(check, _quota), do: check

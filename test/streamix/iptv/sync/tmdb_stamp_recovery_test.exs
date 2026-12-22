@@ -30,7 +30,7 @@ defmodule Streamix.Iptv.Sync.TmdbStampRecoveryTest do
     stamped_at = DateTime.utc_now(:second)
     xtream = global_provider_fixture(%{provider_type: :xtream})
     torrent = global_provider_fixture(%{provider_type: :torrent})
-    gindex = global_provider_fixture(%{provider_type: :gindex})
+    gindex = global_provider_fixture(%{provider_type: :animezey})
 
     cases = [
       {nil, nil, nil, nil},
@@ -79,7 +79,7 @@ defmodule Streamix.Iptv.Sync.TmdbStampRecoveryTest do
     stamped_at = DateTime.utc_now(:second)
     xtream = global_provider_fixture(%{provider_type: :xtream})
     torrent = global_provider_fixture(%{provider_type: :torrent})
-    gindex = global_provider_fixture(%{provider_type: :gindex})
+    gindex = global_provider_fixture(%{provider_type: :animezey})
 
     cases = [
       {nil, nil, nil, nil},

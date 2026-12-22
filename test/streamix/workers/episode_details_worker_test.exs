@@ -19,7 +19,7 @@ defmodule Streamix.Workers.EpisodeDetailsWorkerTest do
       end
     end)
 
-    %{provider: global_provider_fixture(%{provider_type: :gindex})}
+    %{provider: global_provider_fixture(%{provider_type: :animezey})}
   end
 
   describe "enqueue_pending/1" do

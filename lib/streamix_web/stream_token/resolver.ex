@@ -21,7 +21,7 @@ defmodule StreamixWeb.StreamToken.Resolver do
 
   alias Streamix.Access
   alias Streamix.Accounts
-  alias Streamix.Gindex
+  alias Streamix.Animezey
   alias Streamix.Providers
   alias Streamix.Security.UrlValidator
 
@@ -481,9 +481,9 @@ defmodule StreamixWeb.StreamToken.Resolver do
 
   defp build_movie_url(provider, user_id, %{gindex_path: path} = movie, bypass)
        when is_binary(path) and path != "" do
-    if gindex_provider?(provider) do
+    if animezey_provider?(provider) do
       authorize_resolved_content(provider, user_id, movie, bypass, fn ->
-        Gindex.get_movie_url(movie.id)
+        Animezey.get_movie_url(movie.id)
       end)
     else
       build_content_url(
@@ -521,9 +521,9 @@ defmodule StreamixWeb.StreamToken.Resolver do
 
   defp build_episode_url(provider, user_id, %{gindex_path: path} = episode, bypass)
        when is_binary(path) and path != "" do
-    if gindex_provider?(provider) do
+    if animezey_provider?(provider) do
       authorize_resolved_content(provider, user_id, episode, bypass, fn ->
-        Gindex.get_episode_url(episode.id)
+        Animezey.get_episode_url(episode.id)
       end)
     else
       build_content_url(
@@ -711,8 +711,10 @@ defmodule StreamixWeb.StreamToken.Resolver do
     {:ok, url, provider.id}
   end
 
-  defp gindex_provider?(%{provider_type: provider_type}), do: provider_type in [:gindex, "gindex"]
-  defp gindex_provider?(_provider), do: false
+  defp animezey_provider?(%{provider_type: provider_type}),
+    do: provider_type in [:animezey, "animezey"]
+
+  defp animezey_provider?(_provider), do: false
 
   # Verifies that the token's user_id is authorized to access content from this provider.
   # A user can access a provider if:

@@ -256,7 +256,7 @@ defmodule StreamixWeb.Router do
     # reverse proxy to translate a signed token into the upstream
     # `download.aspx` URL without ever streaming bytes through the
     # BEAM. Authenticated by the X-Internal-Auth header
-    # (:gindex_resolve_secret), so the public rate-limited pipeline
+    # (:animezey_resolve_secret), so the public rate-limited pipeline
     # is fine — unauthenticated callers get a 401 and never see a
     # resolution.
     get "/stream/resolve", StreamController, :resolve

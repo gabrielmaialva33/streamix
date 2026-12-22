@@ -20,8 +20,8 @@ defmodule StreamixWeb.Catalog.ParamsTest do
   end
 
   test "normalizes provider filters without creating atoms" do
-    assert Params.movies_opts(%{"provider_id" => "42", "provider_type" => " GINDEX "})
+    assert Params.movies_opts(%{"provider_id" => "42", "provider_type" => " ANIMEZEY "})
            |> Keyword.take([:provider_id, :provider_type]) ==
-             [provider_id: 42, provider_type: :gindex]
+             [provider_id: 42, provider_type: :animezey]
   end
 end

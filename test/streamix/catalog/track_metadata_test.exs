@@ -1,7 +1,7 @@
 defmodule Streamix.Catalog.TrackMetadataTest do
   use Streamix.DataCase, async: true
 
-  alias Streamix.Gindex
+  alias Streamix.Animezey
   alias Streamix.Iptv.{Episode, Season}
 
   import Streamix.AccountsFixtures
@@ -25,7 +25,7 @@ defmodule Streamix.Catalog.TrackMetadataTest do
              Streamix.Catalog.get_media_track_source(:movie, movie.id)
 
     assert {:ok, %{audio: [%{"codec" => "aac"}], subtitle: [], probed_at: nil}} =
-             Gindex.fetch_media_tracks(:movie, movie.id)
+             Animezey.fetch_media_tracks(:movie, movie.id)
   end
 
   test "supports episode sources without exposing the episode schema", %{provider: provider} do
@@ -68,6 +68,6 @@ defmodule Streamix.Catalog.TrackMetadataTest do
     assert {:error, :unsupported_type} =
              Streamix.Catalog.get_media_track_source(:live_channel, provider.id)
 
-    assert {:error, :not_gindex} = Gindex.fetch_media_tracks(:movie, regular_movie.id)
+    assert {:error, :not_animezey} = Animezey.fetch_media_tracks(:movie, regular_movie.id)
   end
 end

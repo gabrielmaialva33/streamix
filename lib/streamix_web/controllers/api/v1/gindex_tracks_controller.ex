@@ -36,13 +36,13 @@ defmodule StreamixWeb.Api.V1.GindexTracksController do
 
   import StreamixWeb.Helpers.Params, only: [parse_positive_integer: 1]
 
-  alias Streamix.Gindex
+  alias Streamix.Animezey
   alias StreamixWeb.Api.V1.Response
 
   def show(conn, %{"type" => type, "id" => id}) do
     with {:ok, type_atom} <- parse_type(type),
          {:ok, id_int} <- parse_positive_integer(id),
-         {:ok, tracks} <- Gindex.fetch_media_tracks(type_atom, id_int) do
+         {:ok, tracks} <- Animezey.fetch_media_tracks(type_atom, id_int) do
       json(conn, tracks)
     else
       :error ->

@@ -24,7 +24,7 @@ defmodule Streamix.Workers.TmdbDetailsWorkerTest do
 
     # gindex providers carry no credentials, so enrichment skips the Xtream
     # leg and this suite never reaches for the network.
-    provider = global_provider_fixture(%{provider_type: :gindex})
+    provider = global_provider_fixture(%{provider_type: :animezey})
     %{provider: provider}
   end
 

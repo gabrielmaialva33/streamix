@@ -11,19 +11,19 @@ defmodule StreamixWeb.StreamControllerTest do
 
   describe "GET /api/stream/resolve internal authorization" do
     setup do
-      previous = Application.get_env(:streamix, :gindex_resolve_secret)
+      previous = Application.get_env(:streamix, :animezey_resolve_secret)
 
       on_exit(fn ->
         if is_nil(previous) do
-          Application.delete_env(:streamix, :gindex_resolve_secret)
+          Application.delete_env(:streamix, :animezey_resolve_secret)
         else
-          Application.put_env(:streamix, :gindex_resolve_secret, previous)
+          Application.put_env(:streamix, :animezey_resolve_secret, previous)
         end
       end)
     end
 
     test "returns the canonical 401 when the internal secret is not configured", %{conn: conn} do
-      Application.delete_env(:streamix, :gindex_resolve_secret)
+      Application.delete_env(:streamix, :animezey_resolve_secret)
 
       conn = get(conn, "/api/stream/resolve?token=irrelevant")
 
@@ -31,7 +31,7 @@ defmodule StreamixWeb.StreamControllerTest do
     end
 
     test "returns the canonical 401 when the internal header is invalid", %{conn: conn} do
-      Application.put_env(:streamix, :gindex_resolve_secret, "expected-secret")
+      Application.put_env(:streamix, :animezey_resolve_secret, "expected-secret")
 
       conn =
         conn
@@ -42,12 +42,12 @@ defmodule StreamixWeb.StreamControllerTest do
     end
   end
 
-  test "GIndex hard quota exhaustion stays causal and returns a retryable 503", %{conn: conn} do
+  test "Animezey hard quota exhaustion stays causal and returns a retryable 503", %{conn: conn} do
     owner = user_fixture()
 
     provider =
       provider_fixture(owner, %{
-        provider_type: :gindex,
+        provider_type: :animezey,
         url: "https://gindex.example.com",
         gindex_url: "https://gindex.example.com",
         username: nil,
@@ -56,16 +56,16 @@ defmodule StreamixWeb.StreamControllerTest do
 
     movie =
       movie_fixture(provider, %{
-        gindex_path: "/1:/Filmes/quota-test.mkv"
+        gindex_path: "z1_quota_test"
       })
 
-    quota_key = "gindex:quota:#{Date.utc_today()}"
+    quota_key = "animezey:quota:#{Date.utc_today()}"
     {:ok, "OK"} = Redix.command(:streamix_redis, ["SET", quota_key, "8000", "EX", "60"])
-    :ets.delete(:gindex_url_cache, {:movie, movie.id})
+    Streamix.Animezey.invalidate_url(movie.id)
 
     on_exit(fn ->
       Redix.command(:streamix_redis, ["DEL", quota_key])
-      :ets.delete(:gindex_url_cache, {:movie, movie.id})
+      Streamix.Animezey.invalidate_url(movie.id)
     end)
 
     token = StreamToken.sign_movie(movie.id, owner.id)

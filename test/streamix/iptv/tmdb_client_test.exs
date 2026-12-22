@@ -6,16 +6,16 @@ defmodule Streamix.Iptv.TmdbClientTest do
 
   setup do
     default = Application.get_env(:streamix, :tmdb)
-    gindex = Application.get_env(:streamix, :tmdb_gindex)
+    animezey = Application.get_env(:streamix, :tmdb_animezey)
 
     on_exit(fn ->
       if default,
         do: Application.put_env(:streamix, :tmdb, default),
         else: Application.delete_env(:streamix, :tmdb)
 
-      if gindex,
-        do: Application.put_env(:streamix, :tmdb_gindex, gindex),
-        else: Application.delete_env(:streamix, :tmdb_gindex)
+      if animezey,
+        do: Application.put_env(:streamix, :tmdb_animezey, animezey),
+        else: Application.delete_env(:streamix, :tmdb_animezey)
     end)
 
     :ok
@@ -24,7 +24,7 @@ defmodule Streamix.Iptv.TmdbClientTest do
   describe "enabled?/1 per profile" do
     test "default profile enabled when top-level config has a token" do
       Application.put_env(:streamix, :tmdb, enabled: true, api_token: "default-token")
-      Application.delete_env(:streamix, :tmdb_gindex)
+      Application.delete_env(:streamix, :tmdb_animezey)
 
       assert TmdbClient.enabled?()
       assert TmdbClient.enabled?(:default)
@@ -32,47 +32,47 @@ defmodule Streamix.Iptv.TmdbClientTest do
 
     test "unknown profile falls back to default config" do
       Application.put_env(:streamix, :tmdb, enabled: true, api_token: "default-token")
-      Application.delete_env(:streamix, :tmdb_gindex)
+      Application.delete_env(:streamix, :tmdb_animezey)
 
-      # No :tmdb_gindex set → inherits default, so it's still enabled.
-      assert TmdbClient.enabled?(:gindex)
+      # No :tmdb_animezey set → inherits default, so it's still enabled.
+      assert TmdbClient.enabled?(:animezey)
     end
 
     test "profile overrides default api_token" do
       Application.put_env(:streamix, :tmdb, enabled: true, api_token: "default-token")
 
-      Application.put_env(:streamix, :tmdb_gindex,
+      Application.put_env(:streamix, :tmdb_animezey,
         enabled: true,
-        api_token: "gindex-specific-token"
+        api_token: "animezey-specific-token"
       )
 
       assert TmdbClient.enabled?(:default)
-      assert TmdbClient.enabled?(:gindex)
+      assert TmdbClient.enabled?(:animezey)
     end
 
     test "profile can disable itself even when default is enabled" do
       Application.put_env(:streamix, :tmdb, enabled: true, api_token: "default-token")
-      Application.put_env(:streamix, :tmdb_gindex, enabled: false)
+      Application.put_env(:streamix, :tmdb_animezey, enabled: false)
 
       assert TmdbClient.enabled?(:default)
-      refute TmdbClient.enabled?(:gindex)
+      refute TmdbClient.enabled?(:animezey)
     end
 
     test "disabled when no token anywhere" do
       Application.put_env(:streamix, :tmdb, enabled: false)
-      Application.delete_env(:streamix, :tmdb_gindex)
+      Application.delete_env(:streamix, :tmdb_animezey)
 
       refute TmdbClient.enabled?()
-      refute TmdbClient.enabled?(:gindex)
+      refute TmdbClient.enabled?(:animezey)
     end
   end
 
   describe "profile_from/1" do
     test "accepts only configured profiles and falls back safely" do
-      assert Config.profile_from(profile: :gindex) == :gindex
-      assert Config.profile_from(%{profile: :gindex}) == :gindex
+      assert Config.profile_from(profile: :animezey) == :animezey
+      assert Config.profile_from(%{profile: :animezey}) == :animezey
       assert Config.profile_from(profile: :unknown) == :default
-      assert Config.profile_from(%{profile: "gindex"}) == :default
+      assert Config.profile_from(%{profile: "animezey"}) == :default
       assert Config.profile_from(:invalid) == :default
     end
   end
@@ -80,9 +80,9 @@ defmodule Streamix.Iptv.TmdbClientTest do
   describe "get_movie/2 profile gating" do
     test "returns :tmdb_not_configured when the resolved profile has no token" do
       Application.put_env(:streamix, :tmdb, enabled: false)
-      Application.delete_env(:streamix, :tmdb_gindex)
+      Application.delete_env(:streamix, :tmdb_animezey)
 
-      assert {:error, :tmdb_not_configured} = TmdbClient.get_movie("123", profile: :gindex)
+      assert {:error, :tmdb_not_configured} = TmdbClient.get_movie("123", profile: :animezey)
     end
   end
 

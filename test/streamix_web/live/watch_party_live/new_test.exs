@@ -49,7 +49,7 @@ defmodule StreamixWeb.WatchPartyLive.NewTest do
 
     provider =
       provider_fixture(user, %{
-        provider_type: "gindex",
+        provider_type: "animezey",
         name: "GIndex Party Test"
       })
 

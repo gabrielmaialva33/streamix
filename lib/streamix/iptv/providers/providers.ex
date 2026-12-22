@@ -12,7 +12,7 @@ defmodule Streamix.Iptv.Providers do
   alias Streamix.Cache
   alias Streamix.Iptv.{Access, Movie, Provider, Series, Sync, XtreamClient}
   alias Streamix.Repo
-  alias Streamix.Workers.{SyncGindexProviderWorker, SyncProviderWorker}
+  alias Streamix.Workers.{SyncAnimezeyProviderWorker, SyncProviderWorker}
 
   # L1-only (provider structs carry decrypted credentials — never Redis).
   # Short TTL bounds cross-node staleness; writes below invalidate this
@@ -20,12 +20,12 @@ defmodule Streamix.Iptv.Providers do
   @global_provider_cache_key {:providers, :global}
   @global_provider_cache_ttl :timer.seconds(60)
 
-  @type gindex_drive :: %{kind: String.t(), metadata: map()}
-  @type gindex_sync_source :: %{
+  @type animezey_drive :: %{kind: String.t(), metadata: map()}
+  @type animezey_sync_source :: %{
           provider_id: pos_integer(),
           name: String.t(),
           base_url: String.t(),
-          drives: [gindex_drive()]
+          drives: [animezey_drive()]
         }
 
   @type torrent_sync_source :: %{
@@ -33,7 +33,7 @@ defmodule Streamix.Iptv.Providers do
           name: String.t()
         }
 
-  @gindex_sync_fields ~w(sync_status movies_count series_count vod_synced_at series_synced_at)a
+  @animezey_sync_fields ~w(sync_status movies_count series_count vod_synced_at series_synced_at)a
   @torrent_sync_fields ~w(sync_status movies_count vod_synced_at)a
 
   # =============================================================================
@@ -68,7 +68,7 @@ defmodule Streamix.Iptv.Providers do
   @doc """
   Lists personal Xtream providers eligible for the periodic sync dispatcher.
 
-  System providers and source adapters such as GIndex and Torrent have their
+  System providers and source adapters such as Animezey and Torrent have their
   own schedulers and must not enter the Xtream worker.
   """
   @spec list_personal_xtream() :: [Provider.t()]
@@ -115,7 +115,7 @@ defmodule Streamix.Iptv.Providers do
   Lists providers whose persisted synchronization state may need operational
   reconciliation.
 
-  GIndex pause states are intentional candidates because their durable scan
+  Animezey pause states are intentional candidates because their durable scan
   cycle decides whether the pause is still valid. Other adapters are only
   candidates while marked as actively syncing.
   """
@@ -125,7 +125,7 @@ defmodule Streamix.Iptv.Providers do
     |> where(
       [p],
       p.sync_status == "syncing" or
-        (p.provider_type == :gindex and
+        (p.provider_type == :animezey and
            p.sync_status in ["paused_quota", "paused_upstream"])
     )
     |> where([p], p.updated_at < ^threshold)
@@ -150,32 +150,32 @@ defmodule Streamix.Iptv.Providers do
   def get(id), do: Repo.get(Provider, id)
 
   @doc """
-  Ensures a provider has its GIndex drives loaded.
+  Ensures a provider has its Animezey drives loaded.
   """
   @spec preload_drives(Provider.t()) :: Provider.t()
   def preload_drives(%Provider{} = provider), do: Repo.preload(provider, :drives)
 
   @doc """
-  Projects a GIndex provider into the data required by the GIndex context.
+  Projects a Animezey provider into the data required by the Animezey context.
 
   Credentials and the Ecto schema stay behind the IPTV boundary.
   """
-  @spec gindex_sync_source(term()) ::
-          {:ok, gindex_sync_source()} | {:error, :not_gindex_provider}
-  def gindex_sync_source(%Provider{provider_type: :gindex} = provider) do
+  @spec animezey_sync_source(term()) ::
+          {:ok, animezey_sync_source()} | {:error, :not_animezey_provider}
+  def animezey_sync_source(%Provider{provider_type: :animezey} = provider) do
     provider = preload_drives(provider)
 
     source = %{
       provider_id: provider.id,
       name: provider.name,
       base_url: provider.gindex_url || provider.url,
-      drives: Enum.map(provider.drives, &gindex_drive/1)
+      drives: Enum.map(provider.drives, &animezey_drive/1)
     }
 
     {:ok, source}
   end
 
-  def gindex_sync_source(_provider), do: {:error, :not_gindex_provider}
+  def animezey_sync_source(_provider), do: {:error, :not_animezey_provider}
 
   @doc """
   Projects a Torrent provider into the data required by the Torrent context.
@@ -191,35 +191,35 @@ defmodule Streamix.Iptv.Providers do
   def torrent_sync_source(_provider), do: {:error, :not_torrent_provider}
 
   @doc """
-  Persists the runtime state owned by a GIndex synchronization.
+  Persists the runtime state owned by a Animezey synchronization.
 
   The provider is resolved by ID so callers do not need to retain or mutate an
   IPTV schema struct.
   """
-  @spec update_gindex_sync(pos_integer(), map()) ::
+  @spec update_animezey_sync(pos_integer(), map()) ::
           :ok
           | {:error,
-             :gindex_provider_not_found
-             | {:invalid_gindex_sync_fields, [term()]}
+             :animezey_provider_not_found
+             | {:invalid_animezey_sync_fields, [term()]}
              | Ecto.Changeset.t()}
-  def update_gindex_sync(provider_id, attrs)
+  def update_animezey_sync(provider_id, attrs)
       when is_integer(provider_id) and provider_id > 0 and is_map(attrs) do
-    case Map.keys(attrs) -- @gindex_sync_fields do
-      [] -> update_gindex_sync_fields(provider_id, attrs)
-      fields -> {:error, {:invalid_gindex_sync_fields, Enum.sort(fields)}}
+    case Map.keys(attrs) -- @animezey_sync_fields do
+      [] -> update_animezey_sync_fields(provider_id, attrs)
+      fields -> {:error, {:invalid_animezey_sync_fields, Enum.sort(fields)}}
     end
   end
 
-  def update_gindex_sync(_provider_id, _attrs), do: {:error, :gindex_provider_not_found}
+  def update_animezey_sync(_provider_id, _attrs), do: {:error, :animezey_provider_not_found}
 
-  @doc "Recounts the persisted GIndex catalog and updates the provider atomically."
-  @spec refresh_gindex_counts(pos_integer(), map()) ::
-          {:ok, Provider.t()} | {:error, :gindex_provider_not_found | Ecto.Changeset.t()}
-  def refresh_gindex_counts(provider_id, attrs \\ %{})
+  @doc "Recounts the persisted Animezey catalog and updates the provider atomically."
+  @spec refresh_animezey_counts(pos_integer(), map()) ::
+          {:ok, Provider.t()} | {:error, :animezey_provider_not_found | Ecto.Changeset.t()}
+  def refresh_animezey_counts(provider_id, attrs \\ %{})
       when is_integer(provider_id) and provider_id > 0 and is_map(attrs) do
-    case Repo.get_by(Provider, id: provider_id, provider_type: :gindex) do
+    case Repo.get_by(Provider, id: provider_id, provider_type: :animezey) do
       nil ->
-        {:error, :gindex_provider_not_found}
+        {:error, :animezey_provider_not_found}
 
       provider ->
         counts = %{
@@ -255,10 +255,10 @@ defmodule Streamix.Iptv.Providers do
 
   def update_torrent_sync(_provider_id, _attrs), do: {:error, :torrent_provider_not_found}
 
-  defp update_gindex_sync_fields(provider_id, attrs) do
-    case Repo.get_by(Provider, id: provider_id, provider_type: :gindex) do
+  defp update_animezey_sync_fields(provider_id, attrs) do
+    case Repo.get_by(Provider, id: provider_id, provider_type: :animezey) do
       nil ->
-        {:error, :gindex_provider_not_found}
+        {:error, :animezey_provider_not_found}
 
       provider ->
         provider
@@ -288,7 +288,7 @@ defmodule Streamix.Iptv.Providers do
     end
   end
 
-  defp gindex_drive(drive) do
+  defp animezey_drive(drive) do
     %{kind: drive.drive_type, metadata: drive.metadata || %{}}
   end
 
@@ -318,7 +318,7 @@ defmodule Streamix.Iptv.Providers do
   @doc """
   Gets the global IPTV system provider (Xtream type).
   Returns the first active provider with is_system: true, visibility: :global, and provider_type: :xtream.
-  For GIndex provider, use GindexProvider.get() instead.
+  For Animezey provider, use AnimezeyProvider.get() instead.
   """
   @spec get_global() :: Provider.t() | nil
   def get_global do
@@ -504,14 +504,14 @@ defmodule Streamix.Iptv.Providers do
   @spec async_sync(Provider.t(), keyword()) :: {:ok, Oban.Job.t()} | {:error, term()}
   def async_sync(provider, opts \\ [])
 
-  def async_sync(%Provider{provider_type: :gindex} = provider, _opts) do
-    # GIndex never goes through SyncProviderWorker — that path runs the
-    # legacy monolithic `Gindex.Sync.sync_provider/1`, which routinely
+  def async_sync(%Provider{provider_type: :animezey} = provider, _opts) do
+    # Animezey never goes through SyncProviderWorker — that path runs the
+    # legacy monolithic `Animezey.Sync.sync_provider/1`, which routinely
     # exceeds Oban's 30 min timeout on catalogs with 10k+ titles. Route
     # to the dispatcher instead so the work fans out into per-root jobs
     # with the orchestrator finalizing counts at the end.
     %{"provider_id" => provider.id}
-    |> SyncGindexProviderWorker.new()
+    |> SyncAnimezeyProviderWorker.new()
     |> Oban.insert()
   end
 

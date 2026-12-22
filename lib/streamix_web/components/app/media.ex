@@ -284,7 +284,7 @@ defmodule StreamixWeb.App.Media do
   end
 
   defp provider_view_path(%{provider_type: :torrent}), do: ~p"/torrent"
-  defp provider_view_path(%{provider_type: :gindex}), do: ~p"/browse/animes"
+  defp provider_view_path(%{provider_type: :animezey}), do: ~p"/browse/animes"
   defp provider_view_path(%{is_system: true}), do: ~p"/browse"
   defp provider_view_path(%{id: id}), do: ~p"/providers/#{id}"
 

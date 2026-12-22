@@ -77,7 +77,7 @@ defmodule Streamix.Iptv.Genres.BrowseTest do
       public = provider_fixture(ctx.other, %{visibility: :public})
       degraded = global_provider_fixture()
       inactive = global_provider_fixture()
-      non_iptv = global_provider_fixture(%{provider_type: :gindex})
+      non_iptv = global_provider_fixture(%{provider_type: :animezey})
 
       Repo.update_all(from(p in Provider, where: p.id == ^degraded.id),
         set: [health_status: :degraded]
