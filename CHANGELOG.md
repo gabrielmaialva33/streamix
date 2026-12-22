@@ -308,6 +308,9 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
   it, and the video was fetched directly, so every title answered 403 and showed the "subscription expired" clip. The
   media and the audio/subtitle track probe now leave through the same proxy as the API, on their own connection pool,
   so the proxy plan has to allow the video traffic.
+- An Animezey title no longer freezes seconds after it starts. `ACCOUNT_CONNECTION_LIMIT` exists for Xtream accounts
+  that allow a couple of connections, but it also counted the blocks an Animezey player reads ahead, so the next block
+  was refused. Animezey has no such account and now answers only to `VOD_CONNECTION_CEILING`.
 - Pressing play on an Animezey title no longer loses to the catalog sync. Both share one request per second, and a
   waiting player now takes the next slot; the total request rate is unchanged.
 

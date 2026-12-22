@@ -85,7 +85,7 @@ defmodule Streamix.Iptv.Streaming.VodProxy do
 
     conn
     |> Conn.put_private(:streamix_proxy_context, context)
-    |> with_provider_lease(context, &pipe_chain(&1, url_chain))
+    |> with_provider_lease(context, url_chain, &pipe_chain(&1, url_chain))
   end
 
   @spec head(Conn.t(), String.t(), keyword()) :: Conn.t()
@@ -101,7 +101,7 @@ defmodule Streamix.Iptv.Streaming.VodProxy do
     do: head_chain(url_chain, conn)
 
   defp head_with_optional_lease(conn, url_chain, context),
-    do: with_provider_lease(conn, context, &head_chain(url_chain, &1))
+    do: with_provider_lease(conn, context, url_chain, &head_chain(url_chain, &1))
 
   defp head_chain([], conn) do
     Observability.record_failure(
@@ -483,8 +483,10 @@ defmodule Streamix.Iptv.Streaming.VodProxy do
     SafeLog.redact_url(url)
   end
 
-  defp with_provider_lease(conn, context, fun) do
-    case UpstreamLease.acquire(context.provider_id, context.dimension) do
+  defp with_provider_lease(conn, context, url_chain, fun) do
+    lease_opts = [account_limited?: Enum.all?(url_chain, &UpstreamPolicy.account_limited?/1)]
+
+    case UpstreamLease.acquire(context.provider_id, context.dimension, self(), lease_opts) do
       {:ok, lease} ->
         try do
           fun.(conn)

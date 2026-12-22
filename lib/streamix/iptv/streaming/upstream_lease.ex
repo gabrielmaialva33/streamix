@@ -13,13 +13,14 @@ defmodule Streamix.Iptv.Streaming.UpstreamLease do
   alias Streamix.Iptv.Streaming.ProviderRuntime
   alias Streamix.Iptv.StreamMultiplexerSupervisor
 
-  @spec acquire(integer() | nil, :live | :vod, pid()) ::
+  @doc "Acquires a slot; `opts` are those of `ProviderRuntime.acquire/4`."
+  @spec acquire(integer() | nil, :live | :vod, pid(), keyword()) ::
           {:ok, ProviderRuntime.lease() | :untracked} | {:error, :capacity_exhausted}
-  def acquire(provider_id, traffic_class, owner \\ self()) do
-    case ProviderRuntime.acquire(provider_id, traffic_class, owner) do
+  def acquire(provider_id, traffic_class, owner \\ self(), opts \\ []) do
+    case ProviderRuntime.acquire(provider_id, traffic_class, owner, opts) do
       {:error, :capacity_exhausted} ->
         case StreamMultiplexerSupervisor.reclaim_idle(provider_id, except: owner) do
-          :reclaimed -> ProviderRuntime.acquire(provider_id, traffic_class, owner)
+          :reclaimed -> ProviderRuntime.acquire(provider_id, traffic_class, owner, opts)
           :none -> {:error, :capacity_exhausted}
         end
 

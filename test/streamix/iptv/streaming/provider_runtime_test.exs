@@ -179,6 +179,31 @@ defmodule Streamix.Iptv.Streaming.ProviderRuntimeTest do
     Enum.each(live_lease ++ vod_lease, &ProviderRuntime.release/1)
   end
 
+  test "a source without an account ignores account_connection_limit but keeps its ceiling" do
+    provider_id = 111
+    previous_acl = Application.get_env(:streamix, :account_connection_limit)
+    previous_vod = Application.get_env(:streamix, :vod_connection_ceiling)
+    Application.put_env(:streamix, :account_connection_limit, 2)
+    Application.put_env(:streamix, :vod_connection_ceiling, 5)
+
+    on_exit(fn ->
+      restore_env(:account_connection_limit, previous_acl)
+      restore_env(:vod_connection_ceiling, previous_vod)
+    end)
+
+    acquire = fn ->
+      ProviderRuntime.acquire(provider_id, :vod, self(), account_limited?: false)
+    end
+
+    leases = for _index <- 1..5, do: elem({:ok, _lease} = acquire.(), 1)
+    assert {:error, :capacity_exhausted} = acquire.()
+
+    assert %{capacity: %{account_limit: nil, available: 0, leased_connections: 5}} =
+             ProviderRuntime.snapshot(provider_id)
+
+    Enum.each(leases, &ProviderRuntime.release/1)
+  end
+
   test "without account_connection_limit, dimension ceilings apply independently" do
     provider_id = 110
     previous = Application.get_env(:streamix, :account_connection_limit)

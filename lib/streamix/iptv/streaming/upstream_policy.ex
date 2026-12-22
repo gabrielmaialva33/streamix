@@ -86,6 +86,15 @@ defmodule Streamix.Iptv.Streaming.UpstreamPolicy do
   @spec media_pool(String.t()) :: atom()
   def media_pool(url), do: Animezey.media_pool(url) || Streamix.StreamFinch
 
+  @doc """
+  Whether media from `url` spends a connection of a provider account.
+
+  Animezey serves files through tickets, with no account behind them that caps
+  simultaneous connections.
+  """
+  @spec account_limited?(String.t()) :: boolean()
+  def account_limited?(url), do: is_nil(Animezey.media_pool(url))
+
   defp public_domain do
     value =
       Application.get_env(:streamix, :iptv_x_domain) ||

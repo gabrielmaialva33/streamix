@@ -69,6 +69,32 @@ defmodule Streamix.Iptv.Streaming.AnimezeyEgressTest do
     assert Enum.uniq(pools) == [@media_pool]
   end
 
+  test "the per-account connection limit does not stop an Animezey viewer", context do
+    put_env(:account_connection_limit, 1)
+    put_env(:vod_connection_ceiling, 4)
+
+    # Readahead already holds the only slot an account would have.
+    for {base, provider_id, expected} <- [{context.animezey, 91, 206}, {context.other, 92, 555}] do
+      {:ok, _readahead} = ProviderRuntime.acquire(provider_id, :vod)
+
+      response =
+        :get
+        |> conn("/")
+        |> Plug.Conn.put_req_header("range", "bytes=0-1023")
+        |> VodMultiplexer.pipe(
+          base <> "/d/limit",
+          [provider_id: provider_id, content_id: provider_id],
+          &Plug.Conn.send_resp(&1, 555, "refused")
+        )
+
+      assert response.status == expected
+    end
+
+    # The direct proxy, which takes over when a block is refused, agrees.
+    opts = [provider_id: 91, content_id: 91, media_type: "movie"]
+    assert VodProxy.pipe(conn(:get, "/"), context.animezey <> "/d/direct", opts).status == 200
+  end
+
   test "other hosts keep the stream pool", %{other: base} do
     response = VodProxy.pipe(conn(:get, "/"), base <> "/movie", [])
 

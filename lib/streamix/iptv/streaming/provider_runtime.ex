@@ -53,16 +53,27 @@ defmodule Streamix.Iptv.Streaming.ProviderRuntime do
     safe_call({:record_failure, provider_id, dimension, sanitize_reason(reason)}, :ok)
   end
 
-  @doc "Acquires one upstream stream slot for the owner process."
-  @spec acquire(integer() | nil, :live | :vod, pid()) ::
+  @doc """
+  Acquires one upstream stream slot for the owner process.
+
+  `account_limited?: false` leaves `:account_connection_limit` out: that limit
+  protects provider accounts that allow a couple of connections, and a source
+  without such an account only answers to the ceiling of its traffic class.
+  """
+  @spec acquire(integer() | nil, :live | :vod, pid(), keyword()) ::
           {:ok, lease() | :untracked} | {:error, :capacity_exhausted}
-  def acquire(provider_id, traffic_class, owner \\ self())
+  def acquire(provider_id, traffic_class, owner \\ self(), opts \\ [])
 
-  def acquire(nil, _traffic_class, _owner), do: {:ok, :untracked}
+  def acquire(nil, _traffic_class, _owner, _opts), do: {:ok, :untracked}
 
-  def acquire(provider_id, traffic_class, owner)
+  def acquire(provider_id, traffic_class, owner, opts)
       when traffic_class in [:live, :vod] and is_pid(owner) do
-    safe_call({:acquire, provider_id, traffic_class, owner}, {:ok, :untracked})
+    account_limited? = Keyword.get(opts, :account_limited?, true)
+
+    safe_call(
+      {:acquire, provider_id, traffic_class, owner, account_limited?},
+      {:ok, :untracked}
+    )
   end
 
   @doc "Releases a previously acquired stream slot."
@@ -118,8 +129,10 @@ defmodule Streamix.Iptv.Streaming.ProviderRuntime do
     {:reply, :ok, state}
   end
 
-  def handle_call({:acquire, provider_id, traffic_class, owner}, _from, state) do
-    provider = Map.get(state.providers, provider_id, new_provider())
+  def handle_call({:acquire, provider_id, traffic_class, owner, account_limited?}, _from, state) do
+    # Kept on the provider so its snapshot reports the limit that applies to it.
+    state = update_provider(state, provider_id, &%{&1 | account_limited?: account_limited?})
+    provider = Map.fetch!(state.providers, provider_id)
     capacity = capacity(provider, lease_count(state, provider_id), traffic_class)
 
     if capacity.available > 0 do
@@ -187,6 +200,7 @@ defmodule Streamix.Iptv.Streaming.ProviderRuntime do
   defp new_provider do
     %{
       capabilities: nil,
+      account_limited?: true,
       external_connections: 0,
       dimensions: Map.new(@dimensions, &{&1, new_dimension()})
     }
@@ -258,7 +272,7 @@ defmodule Streamix.Iptv.Streaming.ProviderRuntime do
     capabilities = provider.capabilities
     reported_max = if capabilities, do: capabilities.max_connections, else: 1
     ceiling = dimension_ceiling(reported_max, traffic_class)
-    account_limit = account_connection_limit()
+    account_limit = if provider.account_limited?, do: account_connection_limit()
 
     effective =
       if account_limit, do: min(ceiling, account_limit), else: ceiling

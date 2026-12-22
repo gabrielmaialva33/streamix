@@ -370,7 +370,9 @@ defmodule Streamix.Iptv.Streaming.VodMultiplexer.BlockFetcher do
   end
 
   defp download(job, fetcher) do
-    case UpstreamLease.acquire(job.provider_id, :vod, self()) do
+    lease_opts = [account_limited?: UpstreamPolicy.account_limited?(job.url)]
+
+    case UpstreamLease.acquire(job.provider_id, :vod, self(), lease_opts) do
       {:ok, lease} ->
         try do
           request(job, fetcher)
