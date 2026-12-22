@@ -16,8 +16,8 @@ defmodule Streamix.Iptv.Streaming.VodProxy.Transfer do
           | {:error, {:after_chunk, Conn.t(), non_neg_integer()}, term()}
           | {:error, :status_terminal | :status_no_partial, non_neg_integer()}
 
-  @spec stream(Conn.t(), term(), map()) :: result()
-  def stream(conn, request, state) do
+  @spec stream(Conn.t(), term(), atom(), map()) :: result()
+  def stream(conn, request, pool, state) do
     accumulator = %{
       conn: conn,
       status: nil,
@@ -28,7 +28,7 @@ defmodule Streamix.Iptv.Streaming.VodProxy.Transfer do
     }
 
     pump =
-      UpstreamPump.start(request, Streamix.StreamFinch, self(),
+      UpstreamPump.start(request, pool, self(),
         cap_bytes: @burst_buffer_bytes,
         receive_timeout: @upstream_idle_timeout_ms,
         pool_timeout: 5_000

@@ -122,7 +122,16 @@ defmodule Streamix.Animezey.MetadataProbe do
       {"user-agent", "Streamix-Probe/1.0"}
     ]
 
-    case Req.get(url, headers: headers, receive_timeout: 30_000, decode_body: false) do
+    options = [headers: headers, receive_timeout: 30_000, decode_body: false]
+
+    # Same egress as the ticket, which is bound to the IP that requested it.
+    options =
+      case Animezey.media_pool(url) do
+        nil -> options
+        pool -> Keyword.put(options, :finch, name: pool)
+      end
+
+    case Req.get(url, options) do
       {:ok, %{status: status, body: body}} when status in [200, 206] ->
         {:ok, body}
 

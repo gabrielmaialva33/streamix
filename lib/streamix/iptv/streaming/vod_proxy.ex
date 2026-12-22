@@ -146,8 +146,9 @@ defmodule Streamix.Iptv.Streaming.VodProxy do
       )
 
     req = Finch.build(:head, final_url, headers)
+    pool = UpstreamPolicy.media_pool(final_url)
 
-    case Finch.request(req, Streamix.StreamFinch, receive_timeout: 10_000, pool_timeout: 5_000) do
+    case Finch.request(req, pool, receive_timeout: 10_000, pool_timeout: 5_000) do
       {:ok, %{status: status, headers: headers}} when status in 200..299 ->
         {:ok, Headers.send_head(conn, status, headers)}
 
@@ -329,7 +330,9 @@ defmodule Streamix.Iptv.Streaming.VodProxy do
 
     req = Finch.build(:get, final_url, headers)
 
-    handle_attempt_result(Transfer.stream(conn, req, state), conn, state)
+    pool = UpstreamPolicy.media_pool(final_url)
+
+    handle_attempt_result(Transfer.stream(conn, req, pool, state), conn, state)
   end
 
   defp handle_attempt_result({:ok, conn, final_state}, _conn, state) do

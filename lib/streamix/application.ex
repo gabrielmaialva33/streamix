@@ -90,6 +90,11 @@ defmodule Streamix.Application do
         # datacenter VPS egresses from an allowed ASN (the upstream 403s
         # datacenter IPs). Finch tunnels the HTTPS upstream via CONNECT.
         {Finch, name: Streamix.AnimezeyFinch, pools: animezey_finch_pools()},
+        # Animezey media. A download ticket is bound to the IP that requested
+        # it, so the bytes leave through the same proxy as the API, on their
+        # own pool: viewers hold connections for minutes and must not starve
+        # the ticket requests or the sync.
+        {Finch, name: Streamix.AnimezeyMediaFinch, pools: animezey_media_finch_pools()},
         # Re-pins public DNS resolvers (1.1.1.1, 8.8.8.8) on top of
         # /etc/resolv.conf — see DnsKeeper module doc for why this is
         # needed on the Docker bridge network.
@@ -241,35 +246,52 @@ defmodule Streamix.Application do
     })
   end
 
-  # Single low-concurrency pool for Animezey's sequential, rate-limited
-  # API. When `:animezey_proxy` is configured (ANIMEZEY_PROXY), every
-  # connection tunnels the HTTPS upstream through that HTTP(S) proxy via
-  # CONNECT, so a datacenter VPS egresses from a residential/ISP IP that
-  # the upstream accepts. No proxy configured → a plain isolated pool.
+  # Single low-concurrency pool for Animezey's sequential, rate-limited API.
   defp animezey_finch_pools do
-    base = [
-      size: 10,
-      count: 1,
-      protocols: [:http1],
-      conn_max_idle_time: :timer.seconds(30),
-      pool_max_idle_time: :timer.minutes(5)
-    ]
+    %{
+      :default =>
+        [
+          size: 10,
+          count: 1,
+          protocols: [:http1],
+          conn_max_idle_time: :timer.seconds(30),
+          pool_max_idle_time: :timer.minutes(5)
+        ] ++ animezey_proxy_conn_opts()
+    }
+  end
 
-    conn_opts =
-      case Application.get_env(:streamix, :animezey_proxy) do
-        proxy when is_list(proxy) ->
-          [
-            conn_opts: [
-              proxy: {proxy[:scheme], proxy[:host], proxy[:port], []},
-              proxy_headers: proxy[:headers]
-            ]
+  # HTTP/1 for the same reason as the stream pool: Finch has no backpressure
+  # for HTTP/2 response bodies.
+  defp animezey_media_finch_pools do
+    %{
+      :default =>
+        [
+          size: 25,
+          count: 2,
+          protocols: [:http1],
+          conn_max_idle_time: :timer.seconds(10),
+          pool_max_idle_time: :timer.minutes(5)
+        ] ++ animezey_proxy_conn_opts()
+    }
+  end
+
+  # When `:animezey_proxy` is configured (ANIMEZEY_PROXY), every connection
+  # tunnels the HTTPS upstream through that HTTP(S) proxy via CONNECT, so a
+  # datacenter VPS egresses from a residential/ISP IP that the upstream
+  # accepts. No proxy configured → a plain isolated pool.
+  defp animezey_proxy_conn_opts do
+    case Application.get_env(:streamix, :animezey_proxy) do
+      proxy when is_list(proxy) ->
+        [
+          conn_opts: [
+            proxy: {proxy[:scheme], proxy[:host], proxy[:port], []},
+            proxy_headers: proxy[:headers]
           ]
+        ]
 
-        _nil ->
-          []
-      end
-
-    %{:default => base ++ conn_opts}
+      _nil ->
+        []
+    end
   end
 
   # Configure Erlang's DNS resolver to avoid stale cache in containers

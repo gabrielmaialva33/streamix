@@ -304,6 +304,11 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ### Fixed
 
+- Animezey titles play from a server behind `ANIMEZEY_PROXY`. A download ticket only works from the IP that requested
+  it, and the video was fetched directly, so every title answered 403 and showed the "subscription expired" clip. The
+  media and the audio/subtitle track probe now leave through the same proxy as the API, on their own connection pool,
+  so the proxy plan has to allow the video traffic.
+
 - Animezey sync continuations no longer disappear when a slice finishes within the worker's 30-second uniqueness window:
   the scheduled continuation does not collide with the executing slice it replaces. Media ingestion selects video files
   only, keeping subtitles and artwork out of playback sources.

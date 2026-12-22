@@ -7,6 +7,7 @@ defmodule Streamix.Iptv.Streaming.UpstreamPolicy do
   direct proxying, and the live multiplexer from presenting different clients.
   """
 
+  alias Streamix.Animezey
   alias Streamix.Iptv.Provider
 
   @default_user_agent "IPTVSmartersPlayer"
@@ -59,12 +60,31 @@ defmodule Streamix.Iptv.Streaming.UpstreamPolicy do
     end
   end
 
-  @doc "Applies a domain policy after all request options have been merged."
+  @doc "Applies the domain policy and egress after all request options have been merged."
   def request_options(url, request_opts, opts) do
-    Keyword.update(request_opts, :headers, headers(url, [], opts[:domain_policy]), fn headers ->
+    request_opts
+    |> Keyword.update(:headers, headers(url, [], opts[:domain_policy]), fn headers ->
       headers(url, headers, opts[:domain_policy])
     end)
+    |> put_egress(Animezey.media_pool(url))
   end
+
+  # Req refuses `:finch` together with `:connect_options`; the named pool
+  # carries its own connect settings.
+  defp put_egress(request_opts, nil), do: request_opts
+
+  defp put_egress(request_opts, pool) do
+    request_opts |> Keyword.delete(:connect_options) |> Keyword.put(:finch, name: pool)
+  end
+
+  @doc """
+  Finch pool that carries media bytes from `url`.
+
+  Decided per URL, not per provider, so a redirect to another host leaves
+  through the egress that host expects.
+  """
+  @spec media_pool(String.t()) :: atom()
+  def media_pool(url), do: Animezey.media_pool(url) || Streamix.StreamFinch
 
   defp public_domain do
     value =

@@ -6,6 +6,7 @@ defmodule Streamix.Animezey do
 
   alias Streamix.Animezey.{
     Client,
+    Config,
     DisplayName,
     MetadataProbe,
     Pacer,
@@ -15,8 +16,8 @@ defmodule Streamix.Animezey do
     UrlCache
   }
 
-  defdelegate enabled?(), to: Streamix.Animezey.Config
-  defdelegate base_url(), to: Streamix.Animezey.Config
+  defdelegate enabled?(), to: Config
+  defdelegate base_url(), to: Config
   defdelegate acquire_pacing_slot(bucket, timeout), to: Pacer, as: :acquire
   defdelegate run_with_request_budget(limit, fun, opts \\ []), to: RequestBudget, as: :run
   defdelegate sync_provider(provider, opts \\ []), to: Sync
@@ -38,6 +39,20 @@ defmodule Streamix.Animezey do
   defdelegate clean_display_title(value), to: DisplayName, as: :clean_title
   defdelegate clean_episode_title(value), to: DisplayName, as: :clean_episode
   defdelegate fetch_media_tracks(type, id), to: MetadataProbe, as: :fetch
+
+  @doc """
+  Finch pool that must carry a media request to `url`, or `nil` when the URL
+  is not Animezey's.
+
+  A download ticket only works from the IP that requested it, so the media has
+  to leave through the same `ANIMEZEY_PROXY` egress as the API. The pool is
+  separate from the API's: a viewer holds a connection for as long as they
+  watch, and that must not starve ticket requests or the sync.
+  """
+  @spec media_pool(String.t()) :: atom() | nil
+  def media_pool(url) do
+    if Config.own_url?(url), do: Streamix.AnimezeyMediaFinch
+  end
 
   def operations_status do
     %{quota: QuotaGuard.status(), session: session_status(), endpoints: []}

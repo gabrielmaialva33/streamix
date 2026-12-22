@@ -411,9 +411,10 @@ defmodule Streamix.Iptv.Streaming.VodMultiplexer.BlockFetcher do
       )
 
     request = Finch.build(:get, final_url, headers)
+    pool = UpstreamPolicy.media_pool(final_url)
     acc = Map.merge(progress, %{job: job, outcome: nil})
 
-    case Finch.stream_while(request, Streamix.StreamFinch, acc, &on_chunk/2,
+    case Finch.stream_while(request, pool, acc, &on_chunk/2,
            receive_timeout: @receive_timeout,
            pool_timeout: 5_000
          ) do

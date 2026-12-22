@@ -17,6 +17,13 @@ defmodule Streamix.Animezey.Config do
     Keyword.get(config(), :url, @default_base_url) || @default_base_url
   end
 
+  @doc "Whether `url` points at the Animezey host, which serves the API and the media."
+  @spec own_url?(String.t()) :: boolean()
+  def own_url?(url) when is_binary(url) do
+    host = URI.parse(url).host
+    is_binary(host) and String.downcase(host) == String.downcase(URI.parse(base_url()).host || "")
+  end
+
   def credentials do
     %{
       cookie: present(config()[:session_cookie]),
