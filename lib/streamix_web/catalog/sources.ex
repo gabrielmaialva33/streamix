@@ -82,6 +82,6 @@ defmodule StreamixWeb.Catalog.Sources do
   # copy is offered on the same terms as the episodes it would play.
   defp stream_endpoint_accepts?(provider) do
     provider.visibility in [:global, :public] and provider.is_active == true and
-      provider.provider_type not in [:torrent, "torrent"]
+      provider.provider_type not in [:torrent, "torrent", :embed, "embed"]
   end
 end

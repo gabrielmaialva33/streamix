@@ -82,8 +82,8 @@ defmodule StreamixWeb.Plugs.CSPNonce do
       # Workers: Service Worker and blob workers for HLS
       "worker-src 'self' blob:",
 
-      # Frames: allow HTTPS embeds
-      "frame-src 'self' https:",
+      # Frames: only the owner-approved public embed origins (no credentialed upstreams)
+      "frame-src 'self' https://bingeapi.st https://www.viduki.net",
 
       # Base URI: prevent base tag hijacking
       "base-uri 'self'",

@@ -88,10 +88,17 @@ defmodule Streamix.Iptv.Providers do
   Inactive and health-degraded providers are omitted (`Access.browsable/2`).
   """
   @spec list_visible(integer() | nil) :: [Provider.t()]
-  def list_visible(user_id \\ nil) do
+  def list_visible(user_id \\ nil)
+  def list_visible(nil), do: list_public()
+
+  def list_visible(user_id) do
     from(p in Provider, as: :provider)
-    |> where([p], p.visibility in [:global, :public])
-    |> or_where([p], p.user_id == ^user_id and p.visibility == :private)
+    |> where(
+      [p],
+      p.provider_type != :embed and
+        (p.visibility in [:global, :public] or
+           (p.user_id == ^user_id and p.visibility == :private))
+    )
     |> Access.browsable(:provider)
     |> order_by(asc: :name)
     |> Repo.all()
@@ -105,7 +112,7 @@ defmodule Streamix.Iptv.Providers do
   @spec list_public() :: [Provider.t()]
   def list_public do
     from(p in Provider, as: :provider)
-    |> where([p], p.visibility in [:global, :public])
+    |> where([p], p.provider_type != :embed and p.visibility in [:global, :public])
     |> Access.browsable(:provider)
     |> order_by(asc: :name)
     |> Repo.all()

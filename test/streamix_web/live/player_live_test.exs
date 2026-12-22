@@ -419,7 +419,7 @@ defmodule StreamixWeb.PlayerLiveTest do
       end
     end
 
-    test "moves terminal VOD playback to the next equivalent healthy source", %{
+    test "terminal VOD playback never switches providers automatically", %{
       conn: conn,
       user: user
     } do
@@ -448,7 +448,7 @@ defmodule StreamixWeb.PlayerLiveTest do
           stream_id: 81_001
         })
 
-      movie_b =
+      _movie_b =
         movie_fixture(provider_b, %{
           name: "Filme com redundância 1080p",
           title: "Filme com redundância 1080p",
@@ -459,8 +459,7 @@ defmodule StreamixWeb.PlayerLiveTest do
 
       {:ok, view, html} = live(conn, ~p"/watch/movie/#{movie_a.id}")
 
-      assert html =~ ~s(data-source-failover-enabled="true")
-      assert html =~ ~s(id="source-failover-status")
+      assert html =~ ~s(data-source-failover-enabled="false")
 
       render_hook(view, "request_source_failover", %{
         "content_id" => movie_a.id,
@@ -469,28 +468,18 @@ defmodule StreamixWeb.PlayerLiveTest do
         "request_id" => "player-failover-1"
       })
 
-      assert_push_event(view, "source_failover", payload)
-      assert payload.content_id == movie_b.id
-      assert payload.provider_id == provider_b.id
-      assert payload.request_id == "player-failover-1"
-      assert payload.provider_name == "Fonte B"
-      assert payload.resume_time == 93.75
-      assert payload.failover_count == 1
-      assert payload.stream_type == "mp4"
-      assert payload.stream_url =~ "/api/stream/proxy?token="
-      assert payload.proxy_url == payload.stream_url
-
-      render_hook(view, "request_source_failover", %{
-        "content_id" => movie_b.id,
-        "position" => 100,
-        "reason" => "second source failed",
-        "request_id" => "player-failover-2"
-      })
-
       assert_push_event(view, "source_failover_unavailable", %{
-        message: "Nenhuma outra fonte está disponível agora.",
-        request_id: "player-failover-2"
+        message: "A troca automática de fonte está desativada.",
+        request_id: "player-failover-1"
       })
+
+      refute_push_event(view, "source_failover", _payload)
+
+      assert view
+             |> render()
+             |> LazyHTML.from_fragment()
+             |> LazyHTML.query("#video-player-container")
+             |> LazyHTML.attribute("data-content-id") == [to_string(movie_a.id)]
     end
 
     test "keeps failover disabled for torrent swarm playback", %{conn: conn, user: user} do

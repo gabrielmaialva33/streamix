@@ -1,7 +1,7 @@
 defmodule Streamix.ProviderBootstrap do
   @moduledoc false
 
-  alias Streamix.Iptv.{AnimezeyProvider, GlobalProvider, TorrentProvider}
+  alias Streamix.Iptv.{AnimezeyProvider, EmbedProvider, GlobalProvider, TorrentProvider}
   alias Streamix.Repo
   alias Streamix.SafeLog
 
@@ -59,6 +59,7 @@ defmodule Streamix.ProviderBootstrap do
 
   defp init_system_providers do
     ensure_provider("Animezey", &AnimezeyProvider.ensure_exists/0)
+    ensure_provider("Embed", &EmbedProvider.ensure_exists/0)
     ensure_provider("Global", &GlobalProvider.ensure_exists!/0)
     ensure_provider("Torrent", &TorrentProvider.ensure_exists!/0)
   end

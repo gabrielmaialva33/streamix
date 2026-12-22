@@ -46,9 +46,9 @@ defmodule Streamix.Iptv.Provider do
     # Operator-only opt-in for the provider sports feed.
     field :games_enabled, :boolean, default: false
 
-    # Provider type: xtream (default), animezey, torrent, or embedplay
+    # Provider type: xtream (default), animezey, torrent, embedplay, or public iframe embed
     field :provider_type, Ecto.Enum,
-      values: [:xtream, :animezey, :torrent, :embedplay],
+      values: [:xtream, :animezey, :torrent, :embedplay, :embed],
       default: :xtream
 
     field :gindex_url, :string
@@ -142,7 +142,7 @@ defmodule Streamix.Iptv.Provider do
 
   # Virtual/system providers don't need username/password.
   defp maybe_require_credentials(changeset) do
-    if get_field(changeset, :provider_type) in [:animezey, :torrent, :embedplay] do
+    if get_field(changeset, :provider_type) in [:animezey, :torrent, :embedplay, :embed] do
       changeset
     else
       validate_required(changeset, [:username, :password])

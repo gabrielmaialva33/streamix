@@ -7,6 +7,9 @@
 # General application configuration
 import Config
 
+# Public iframe fallback providers; runtime.exs supplies the ordered templates.
+config :streamix, :embed_providers, enabled: false, providers: []
+
 # Experimental movie provider; activation and ingestion are explicit.
 config :streamix, :embedplay,
   enabled: false,

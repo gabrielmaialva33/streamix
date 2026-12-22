@@ -327,8 +327,8 @@ API surfaces under `/api/v1`:
   operator-injected (`ANIMEZEY_SESSION_COOKIE`); do not add a headless-browser bypass. `403 SESSION_REQUIRED`
   invalidates the cached credentials and marks the provider degraded until the operator renews them.
 - The TV app was extracted from this repository. Do not add docs or code assuming an in-repo Tizen frontend.
-- Do not bypass `StreamixWeb.StreamToken` or leak final upstream URLs to browsers. The single,
-  owner-approved exception is direct-client playback: only for providers with the operator-only
+- Do not bypass `StreamixWeb.StreamToken` or leak final upstream URLs to browsers. There are two
+  owner-approved exceptions. The first is direct-client playback: only for providers with the operator-only
   `providers.direct_client_playback` flag, only for progressive VOD (a movie or episode whose
   delivery probe resolved to a progressive source), and only after full token authorization,
   `/api/stream/vod/direct.<container>` answers `302` to the final CDN URL resolved server-side —
@@ -336,6 +336,12 @@ API surfaces under `/api/v1`:
   username and a short-lived CDN token). Never log that URL. HLS (always via the gateway), live,
   provider panel URLs and every other upstream URL stay server-side. See
   [`docs/xtream-direct-playback.md`](docs/xtream-direct-playback.md).
+- The second StreamToken exception is public iframe embed playback: BingeAPI/Viduki movie and episode iframes may use
+  only credential-free HTTPS URLs built from validated TMDB/IMDb ids. They are manual source-picker choices, never
+  automatic failover candidates. Authorization still runs before the iframe; no credentialed content or resolved
+  upstream media URL may use this path. `frame-src` and postMessage origins are restricted to the configured embed
+  hosts, and the iframe is not sandboxed because BingeAPI requires its player unsandboxed. See
+  [`docs/embed-iframe-playback.md`](docs/embed-iframe-playback.md).
 - Do not introduce `live_redirect`, `live_patch`, `Phoenix.View`, `Phoenix.HTML.form_for`,
   `phx-update="append"`, `phx-update="prepend"`, or `@current_user`.
 

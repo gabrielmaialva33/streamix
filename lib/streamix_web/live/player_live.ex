@@ -54,9 +54,18 @@ defmodule StreamixWeb.PlayerLive do
 
     case load_content_preflight(type, id, user_id) do
       {:ok, content, provider} ->
+        {selected_type, selected_content, selected_provider} =
+          requested_source(type, content, provider, params)
+
         socket
         |> assign_station_mode(type, params)
-        |> handle_loaded_content(type, user_id, content, provider, return_to)
+        |> handle_loaded_content(
+          selected_type,
+          user_id,
+          selected_content,
+          selected_provider,
+          return_to
+        )
 
       {:error, :not_found} ->
         {:ok,
@@ -158,76 +167,31 @@ defmodule StreamixWeb.PlayerLive do
   end
 
   def handle_event("request_source_failover", params, socket) do
-    position = normalize_failover_position(params["position"])
     reason = normalize_failover_reason(params["reason"])
     request_id = PlayerSourceFailover.normalize_request_id(params["request_id"])
 
-    case PlayerSourceFailover.next(
-           socket.assigns.content_type,
-           socket.assigns.content,
-           socket.assigns.current_scope.user,
-           socket.assigns.source_failover_attempted_ids
-         ) do
-      {:ok, source, attempted_ids} ->
-        count = socket.assigns.source_failover_count + 1
-        payload = PlayerSourceFailover.payload(source, position, count, request_id)
+    :telemetry.execute(
+      [:streamix, :player, :source_failover],
+      %{count: 1},
+      %{
+        status: :manual_only,
+        from_content_id: socket.assigns.content.id,
+        reason: reason
+      }
+    )
 
-        :telemetry.execute(
-          [:streamix, :player, :source_failover],
-          %{count: 1},
-          %{
-            status: :selected,
-            from_content_id: socket.assigns.content.id,
-            to_content_id: source.content.id,
-            provider_id: source.provider.id,
-            reason: reason
-          }
-        )
-
-        {:noreply,
-         socket
-         |> assign(
-           content: source.content,
-           provider: source.provider,
-           stream_url: source.stream_url,
-           content_type: safe_content_type(source.content_type),
-           next_episode:
-             load_next_episode(
-               source.content_type,
-               source.content,
-               source.provider,
-               socket.assigns.user_id
-             ),
-           source_failover_attempted_ids: attempted_ids,
-           source_failover_count: count
-         )
-         |> push_event("source_failover", payload)}
-
-      {:error, :no_sources, attempted_ids} ->
-        :telemetry.execute(
-          [:streamix, :player, :source_failover],
-          %{count: 1},
-          %{
-            status: :unavailable,
-            from_content_id: socket.assigns.content.id,
-            reason: reason
-          }
-        )
-
-        {:noreply,
-         socket
-         |> assign(source_failover_attempted_ids: attempted_ids)
-         |> push_event(
-           "source_failover_unavailable",
-           PlayerSourceFailover.with_request_id(
-             %{
-               message: "Nenhuma outra fonte está disponível agora.",
-               hint: "Tente novamente em alguns instantes ou escolha outra versão nos detalhes."
-             },
-             request_id
-           )
-         )}
-    end
+    {:noreply,
+     push_event(
+       socket,
+       "source_failover_unavailable",
+       PlayerSourceFailover.with_request_id(
+         %{
+           message: "A troca automática de fonte está desativada.",
+           hint: "Volte aos detalhes para escolher outra fonte manualmente."
+         },
+         request_id
+       )
+     )}
   end
 
   def handle_event("reset_source_failover", _params, socket) do
@@ -322,74 +286,20 @@ defmodule StreamixWeb.PlayerLive do
   def handle_event("avplayer_preference_changed", _params, socket), do: {:noreply, socket}
 
   @impl true
-  def handle_async(:resolve_source, {:ok, {stream_url, state}}, socket)
-      when state in [:failed, :slow] do
-    # `:failed`: the probe found nothing this server can reach or hand out,
-    # so the token proxy would only answer errors until the browser gave up
-    # and asked for another source. `:slow`: it has not decided within the
-    # budget. Either way, ask for another source now, before the player
-    # exists.
-    case next_source(socket) do
-      {:ok, source, attempted_ids} ->
-        :telemetry.execute(
-          [:streamix, :player, :source_failover],
-          %{count: 1},
-          %{
-            status: :selected,
-            from_content_id: socket.assigns.content.id,
-            to_content_id: source.content.id,
-            provider_id: source.provider.id,
-            reason: if(state == :slow, do: :probe_slow, else: :probe_failed)
-          }
-        )
+  def handle_async(:resolve_source, {:ok, {stream_url, :failed}}, socket) do
+    {:noreply, show_resolved_player(socket, stream_url)}
+  end
 
-        {:noreply,
-         socket
-         |> assign(
-           content: source.content,
-           provider: source.provider,
-           content_type: safe_content_type(source.content_type),
-           next_episode:
-             load_next_episode(
-               source.content_type,
-               source.content,
-               source.provider,
-               socket.assigns.user_id
-             ),
-           source_failover_attempted_ids: attempted_ids,
-           source_failover_count: socket.assigns.source_failover_count + 1
-         )
-         |> show_resolved_player(source.stream_url)}
-
-      {:error, attempted_ids} ->
-        socket = assign(socket, source_failover_attempted_ids: attempted_ids)
-
-        if state == :slow do
-          # Nothing to fall back on: this provider is the only way to play
-          # the title, so wait for its probe after all.
-          :telemetry.execute(
-            [:streamix, :player, :source_failover],
-            %{count: 1},
-            %{
-              status: :unavailable,
-              from_content_id: socket.assigns.content.id,
-              reason: :probe_slow
-            }
-          )
-
-          {:noreply,
-           resolve_source_async(
-             socket,
-             Atom.to_string(socket.assigns.content_type),
-             socket.assigns.content,
-             socket.assigns.provider,
-             socket.assigns.user_id,
-             :infinity
-           )}
-        else
-          {:noreply, show_resolved_player(socket, stream_url)}
-        end
-    end
+  def handle_async(:resolve_source, {:ok, {_stream_url, :slow}}, socket) do
+    {:noreply,
+     resolve_source_async(
+       socket,
+       Atom.to_string(socket.assigns.content_type),
+       socket.assigns.content,
+       socket.assigns.provider,
+       socket.assigns.user_id,
+       :infinity
+     )}
   end
 
   def handle_async(:resolve_source, {:ok, {stream_url, _probe_state}}, socket) do
@@ -414,20 +324,6 @@ defmodule StreamixWeb.PlayerLive do
 
     {:noreply, show_resolved_player(socket, stream_url)}
   end
-
-  defp next_source(%{assigns: %{source_failover_enabled: true}} = socket) do
-    case PlayerSourceFailover.next(
-           socket.assigns.content_type,
-           socket.assigns.content,
-           socket.assigns.current_scope.user,
-           socket.assigns.source_failover_attempted_ids
-         ) do
-      {:ok, source, attempted_ids} -> {:ok, source, attempted_ids}
-      {:error, :no_sources, attempted_ids} -> {:error, attempted_ids}
-    end
-  end
-
-  defp next_source(socket), do: {:error, socket.assigns.source_failover_attempted_ids}
 
   defp show_resolved_player(socket, stream_url) do
     assign(socket, stream_url: stream_url, player_state: :loading)
@@ -495,6 +391,7 @@ defmodule StreamixWeb.PlayerLive do
         stream_url={@stream_url}
         streaming_mode={@streaming_mode}
         provider_type={@provider.provider_type}
+        provider_name={@provider.name}
         provider_id={@provider.id}
         fullscreen={true}
         on_close="close_player"
@@ -584,6 +481,16 @@ defmodule StreamixWeb.PlayerLive do
   # Presence counts viewers, it never lists them: the key is opaque.
   defp viewer_key(socket), do: Integer.to_string(socket.assigns.current_scope.user.id)
 
+  defp requested_source(type, content, provider, %{"station" => _station}),
+    do: {type, content, provider}
+
+  defp requested_source(type, content, provider, params) do
+    case find_embed_source(type, content, params["source"]) do
+      nil -> {type, content, provider}
+      source -> {source.content_type, source.content, source.provider}
+    end
+  end
+
   defp handle_loaded_content(socket, type, user_id, content, provider, return_to) do
     if Access.plays_global_content?(socket.assigns.current_scope.user, provider) do
       load_available_content(socket, type, user_id, content, provider, return_to)
@@ -600,34 +507,23 @@ defmodule StreamixWeb.PlayerLive do
     end
   end
 
+  defp load_available_content(
+         socket,
+         type,
+         user_id,
+         content,
+         %{provider_type: :embed} = provider,
+         return_to
+       ) do
+    load_authorized_content(socket, type, user_id, content, provider, return_to)
+  end
+
   defp load_available_content(socket, type, user_id, content, provider, return_to) do
     if Streamix.Playback.content_dead?(type, content) do
-      # Never probe here: the replacement goes through
-      # load_authorized_content/6, which shows the startup screen and probes
-      # off the mount when its provider needs it.
-      case PlayerSourceFailover.next(
-             type,
-             content,
-             socket.assigns.current_scope.user,
-             MapSet.new(),
-             probe: false
-           ) do
-        {:ok, source, _attempted} ->
-          load_authorized_content(
-            socket,
-            source.content_type,
-            user_id,
-            source.content,
-            source.provider,
-            return_to
-          )
-
-        {:error, :no_sources, _attempted} ->
-          {:ok,
-           socket
-           |> put_flash(:error, unavailable_message(type))
-           |> redirect(to: ~p"/")}
-      end
+      {:ok,
+       socket
+       |> put_flash(:error, unavailable_message(type))
+       |> redirect(to: ~p"/")}
     else
       load_authorized_content(socket, type, user_id, content, provider, return_to)
     end
@@ -744,16 +640,10 @@ defmodule StreamixWeb.PlayerLive do
     end
   end
 
-  # With another provider of the same title to fall back on, a probe that has
-  # not decided within the budget is not worth waiting for: MegaEmbed took
-  # 10 s to give up, measured in a real browser, while the alternative
-  # played 0.9 s after it was chosen. The probe keeps running inside
-  # DeliveryProbe and caches its answer for the next viewer either way.
-  defp probe_budget(socket) do
-    if socket.assigns.source_failover_enabled,
-      do: Application.get_env(:streamix, :player_probe_budget_ms, 2_500),
-      else: :infinity
-  end
+  # The first probe has a bounded wait so startup remains responsive. A slow
+  # result then waits on the same provider: source changes are manual only.
+  defp probe_budget(_socket),
+    do: Application.get_env(:streamix, :player_probe_budget_ms, 2_500)
 
   defp resolve_within(budget, type, content, provider, user_id) do
     task =
@@ -828,7 +718,7 @@ defmodule StreamixWeb.PlayerLive do
       |> assign(content: content)
       |> assign(provider: provider)
       |> assign(stream_url: stream_url)
-      |> assign(streaming_mode: default_streaming_mode(type))
+      |> assign(streaming_mode: player_streaming_mode(type, provider))
       |> assign(player_state: :loading)
       |> assign(current_time: 0)
       |> assign(duration: 0)
@@ -844,13 +734,16 @@ defmodule StreamixWeb.PlayerLive do
       |> assign(playback_session: playback_session)
       |> assign(return_to: return_to)
       |> assign(
-        source_failover_enabled: automatic_failover_supported?(type, provider),
+        source_failover_enabled: false,
         source_failover_attempted_ids: MapSet.new([content.id]),
         source_failover_count: 0
       )
 
     {:ok, socket}
   end
+
+  defp player_streaming_mode(_type, %{provider_type: :embed}), do: :embed
+  defp player_streaming_mode(type, _provider), do: default_streaming_mode(type)
 
   # The current season, for the in-player episodes panel (Netflix's "Episódios"
   # button). Each item links to its own watch page and carries the user's
@@ -890,7 +783,10 @@ defmodule StreamixWeb.PlayerLive do
       # stack subscriptions and trigger duplicate handle_info callbacks.
       Phoenix.PubSub.unsubscribe(Streamix.PubSub, topic)
       Phoenix.PubSub.subscribe(Streamix.PubSub, topic)
-      prewarm_upstream_redirect(type, content, user_id, provider && provider.id)
+
+      if Map.get(provider, :provider_type) != :embed do
+        prewarm_upstream_redirect(type, content, user_id, provider.id)
+      end
     end
   end
 
@@ -1069,20 +965,6 @@ defmodule StreamixWeb.PlayerLive do
   defp safe_content_type("gindex_episode"), do: :gindex_episode
   defp safe_content_type("torrent"), do: :torrent
   defp safe_content_type(_), do: :live_channel
-
-  defp normalize_failover_position(value) when is_integer(value) and value >= 0, do: value * 1.0
-
-  defp normalize_failover_position(value) when is_float(value) and value >= 0,
-    do: value
-
-  defp normalize_failover_position(value) when is_binary(value) do
-    case Float.parse(value) do
-      {position, ""} when position >= 0 -> position
-      _ -> 0.0
-    end
-  end
-
-  defp normalize_failover_position(_value), do: 0.0
 
   defp normalize_failover_reason(reason) when is_binary(reason) do
     reason

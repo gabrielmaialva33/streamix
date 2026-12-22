@@ -122,7 +122,7 @@ defmodule Streamix.Iptv.ProviderHealth do
     query =
       if Keyword.get(opts, :include_hidden, false),
         do: query,
-        else: where(query, [p], p.is_active == true)
+        else: where(query, [p], p.is_active == true and p.provider_type != :embed)
 
     # `visibility` is an Ecto.Enum — hardcoding the literal string list
     # requires ^ interpolation so Ecto can cast the values. Using atom

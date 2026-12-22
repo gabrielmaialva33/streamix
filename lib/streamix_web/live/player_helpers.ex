@@ -6,6 +6,7 @@ defmodule StreamixWeb.PlayerHelpers do
   alias Streamix.Catalog
   alias Streamix.Providers
   alias Streamix.Torrent
+  alias StreamixWeb.Catalog.EmbedUrls
   alias StreamixWeb.Catalog.StreamUrls
   alias StreamixWeb.Content.DisplayTitle
   alias StreamixWeb.Helpers.ImageProxy
@@ -153,12 +154,6 @@ defmodule StreamixWeb.PlayerHelpers do
   def canonical_content_type("torrent"), do: "movie"
   def canonical_content_type(type), do: type
 
-  @doc "Returns whether a player source can move between equivalent provider copies."
-  def automatic_failover_supported?(type, provider) do
-    canonical_content_type(to_string(type)) in ["movie", "episode"] and
-      Map.get(provider, :provider_type) not in [:torrent, "torrent"]
-  end
-
   @doc """
   Returns equivalent visible playback sources ranked by runtime health.
 
@@ -173,6 +168,43 @@ defmodule StreamixWeb.PlayerHelpers do
       "episode" -> episode_failover_sources(content, user_id)
       _ -> []
     end
+  end
+
+  @doc "Returns ordered public iframe choices for manual source pickers, never automatic failover."
+  def embed_sources(type, content) do
+    content_type = canonical_content_type(to_string(type))
+
+    if content_type in ["movie", "episode"],
+      do: available_embed_sources(content_type, content),
+      else: []
+  end
+
+  defp available_embed_sources(content_type, content) do
+    Providers.list_embed_providers()
+    |> Enum.flat_map(fn provider ->
+      case EmbedUrls.build(provider, content_type, content) do
+        {:ok, _embed_url} -> [embed_source_candidate(content_type, content, provider)]
+        {:error, _reason} -> []
+      end
+    end)
+  end
+
+  @doc "Finds an explicitly selected embed by its public `embed:<slug>` reference."
+  def find_embed_source(type, content, reference) when is_binary(reference) do
+    type
+    |> embed_sources(content)
+    |> Enum.find(&(&1.reference == reference))
+  end
+
+  def find_embed_source(_type, _content, _reference), do: nil
+
+  defp embed_source_candidate(type, content, provider) do
+    type
+    |> source_candidate(content, provider)
+    |> Map.merge(%{
+      id: "#{EmbedUrls.reference(provider)}:#{content.id}",
+      reference: EmbedUrls.reference(provider)
+    })
   end
 
   defp movie_failover_sources(movie, user_id) do
@@ -304,6 +336,20 @@ defmodule StreamixWeb.PlayerHelpers do
   def resolve_stream_url("live_channel", channel, provider, user_id, opts) do
     token = StreamToken.sign_channel(channel.id, user_id)
     {:ok, xtream_stream_url(token, provider, :channel, channel, opts)}
+  end
+
+  def resolve_stream_url("movie", movie, %{provider_type: :embed} = provider, _user_id, _opts) do
+    EmbedUrls.build(provider, "movie", movie)
+  end
+
+  def resolve_stream_url(
+        "episode",
+        episode,
+        %{provider_type: :embed} = provider,
+        _user_id,
+        _opts
+      ) do
+    EmbedUrls.build(provider, "episode", episode)
   end
 
   def resolve_stream_url("movie", movie, %{provider_type: :embedplay}, user_id, _opts) do
