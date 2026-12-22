@@ -29,6 +29,20 @@ defmodule StreamixWeb.PlayerComponents.Metadata do
   def proxy_url(_stream_url, _content_type), do: nil
 
   @doc """
+  The source name the browser player knows a provider by.
+
+  The player calls the Drive-backed catalog `gindex`, as the `/gindex` routes
+  and the cards do, and picks the engine and its load profile from that name.
+  The provider itself is `:animezey`, so the name is translated here, once.
+  """
+  @spec source_type(atom() | String.t() | nil, atom()) :: String.t()
+  def source_type(provider_type, _content_type) when provider_type in [:animezey, "animezey"],
+    do: "gindex"
+
+  def source_type(nil, content_type), do: Atom.to_string(content_type)
+  def source_type(provider_type, _content_type), do: to_string(provider_type)
+
+  @doc """
   The engine hint handed to the player for `stream_url`.
 
   A minted gateway URL names its own format and wins: an HLS gateway URL is

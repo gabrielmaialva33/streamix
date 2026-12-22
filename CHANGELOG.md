@@ -311,6 +311,8 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 - An Animezey title no longer freezes seconds after it starts. `ACCOUNT_CONNECTION_LIMIT` exists for Xtream accounts
   that allow a couple of connections, but it also counted the blocks an Animezey player reads ahead, so the next block
   was refused. Animezey has no such account and now answers only to `VOD_CONNECTION_CEILING`.
+- Animezey titles start on the right player engine. The page stopped telling the player what kind of file it was, so it
+  tried HLS on an MKV or MP4 and failed three times before moving on, several seconds later.
 - Pressing play on an Animezey title no longer loses to the catalog sync. Both share one request per second, and a
   waiting player now takes the next slot; the total request rate is unchanged.
 

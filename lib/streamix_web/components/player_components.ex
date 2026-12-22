@@ -57,7 +57,7 @@ defmodule StreamixWeb.PlayerComponents do
     proxy_url = Metadata.proxy_url(assigns.stream_url, assigns.content_type)
     content_type_str = if assigns.content_type in [:live, :live_channel], do: "live", else: "vod"
     # Provider type for JS player (gindex/xtream) - used for codec detection
-    source_type = assigns.provider_type || Atom.to_string(assigns.content_type)
+    source_type = Metadata.source_type(assigns.provider_type, assigns.content_type)
 
     # Explicit stream type hint for token-based URLs where extension is not in the URL
     stream_type =

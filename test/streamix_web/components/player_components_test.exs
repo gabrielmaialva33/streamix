@@ -26,6 +26,29 @@ defmodule StreamixWeb.PlayerComponentsTest do
     assert Floki.attribute(episode, "#video-player-container", "data-entity-type") == ["episode"]
   end
 
+  # Without the container the player tries HLS on the file and fails a few times
+  # before it moves to the engine that can open it.
+  test "an Animezey title tells the player its source and container" do
+    for {type, extension} <- [gindex: "mkv", gindex: "mp4", gindex_episode: "avi"] do
+      player =
+        render_component(&PlayerComponents.video_player/1,
+          content: %{
+            id: 42,
+            name: "Test",
+            gindex_path: "z1_opaque-file_id",
+            container_extension: extension
+          },
+          content_type: type,
+          provider_type: :animezey,
+          stream_url: "/api/stream/proxy?token=signed"
+        )
+        |> Floki.parse_fragment!()
+
+      assert Floki.attribute(player, "#video-player-container", "data-source-type") == ["gindex"]
+      assert Floki.attribute(player, "#video-player-container", "data-stream-type") == [extension]
+    end
+  end
+
   test "distinguishes a missing start offset from explicit station zero" do
     attrs = [content: %{id: 42, name: "Test"}, content_type: :movie, stream_url: "/stream/test"]
     absent = render_component(&PlayerComponents.video_player/1, attrs) |> Floki.parse_fragment!()

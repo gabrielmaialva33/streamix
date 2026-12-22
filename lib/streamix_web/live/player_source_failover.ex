@@ -67,18 +67,18 @@ defmodule StreamixWeb.PlayerSourceFailover do
   @spec payload(source(), number(), non_neg_integer(), term()) :: map()
   def payload(source, position, count, request_id \\ nil) do
     content_type = content_type_atom(source.content_type)
-    provider_type = source.provider.provider_type
+    source_type = Metadata.source_type(source.provider.provider_type, content_type)
 
     %{
       content_id: source.content.id,
       entity_type: to_string(content_type),
       provider_id: source.provider.id,
       provider_name: source.provider.name,
-      source_type: to_string(provider_type),
+      source_type: source_type,
       stream_url: source.stream_url,
       proxy_url: Metadata.proxy_url(source.stream_url, content_type),
       stream_type:
-        Metadata.stream_type(source.stream_url, content_type, source.content, provider_type),
+        Metadata.stream_type(source.stream_url, content_type, source.content, source_type),
       resume_time: normalize_position(position),
       failover_count: count,
       message: "Fonte alterada para #{source.provider.name}. Retomando a reprodução."

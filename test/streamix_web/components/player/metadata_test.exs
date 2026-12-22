@@ -27,6 +27,13 @@ defmodule StreamixWeb.PlayerComponents.MetadataTest do
     assert Metadata.stream_type_hint(:movie, %{container_extension: "avi"}, :xtream) == "avi"
   end
 
+  test "names the Drive-backed catalog the way the browser player knows it" do
+    assert Metadata.source_type(:animezey, :gindex) == "gindex"
+    assert Metadata.source_type("animezey", :gindex_episode) == "gindex"
+    assert Metadata.source_type(:xtream, :movie) == "xtream"
+    assert Metadata.source_type(nil, :live_channel) == "live_channel"
+  end
+
   test "a minted gateway URL names its own format over the content hint" do
     hls = "https://streamix.example/api/stream/hls/master.m3u8?token=abc"
     proxy = "https://streamix.example/api/stream/proxy?token=abc"
