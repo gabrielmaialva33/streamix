@@ -43,7 +43,7 @@ defmodule Streamix.Torrent.SyncTest do
 
   describe "sync_provider/1" do
     test "rejects non-torrent providers" do
-      provider = %Provider{provider_type: :gindex, id: 1, name: "fake"}
+      provider = %Provider{provider_type: :animezey, id: 1, name: "fake"}
       assert {:error, :not_torrent_provider} = Sync.sync_provider(provider)
     end
 

@@ -17,7 +17,7 @@ defmodule StreamixWeb.Gindex.AnimeDetailLiveTest do
   end
 
   test "patching a detail URL reloads the selected content", %{conn: conn, user: user} do
-    provider = provider_fixture(user, %{provider_type: :gindex})
+    provider = provider_fixture(user, %{provider_type: :animezey})
 
     first =
       series_content_fixture(provider, %{

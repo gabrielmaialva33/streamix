@@ -58,12 +58,12 @@ num catálogo relacional, entrega esse catálogo por uma interface LiveView resp
 upstream protegidas por URLs de reprodução assinadas e validadas no servidor.
 
 Uma instalação nova fica vazia de propósito: a aplicação e a infraestrutura local sobem normalmente, mas o conteúdo só
-aparece depois que uma fonte autorizada de Xtream, GIndex ou torrent é configurada e sincronizada.
+aparece depois que uma fonte autorizada de Xtream, Animezey ou torrent é configurada e sincronizada.
 
 ### Catálogo e Reprodução
 
 - **Provedores pessoais Xtream Codes** e um provedor global opcional
-- **Ingestão opcional via GIndex** para bibliotecas de filmes, séries e animes em Google Drive
+- **Ingestão opcional via Animezey** para bibliotecas de filmes, séries e animes em Google Drive
 - **Catálogo e reprodução opcional por torrent** usando um sidecar rqbit administrado pelo operador
 - **Canais ao vivo, filmes, séries, temporadas, episódios e animes**
 - **EPG com programação atual/próxima**, favoritos, histórico e retomada do progresso
@@ -98,7 +98,7 @@ aparece depois que uma fonte autorizada de Xtream, GIndex ou torrent é configur
 |------|----------------|
 | Runtime principal | TimescaleDB/PostgreSQL e Redis |
 | Stack local incluída | PostgreSQL, Redis, RabbitMQ, Qdrant e rqbit via Docker Compose |
-| Integrações opcionais | GIndex, fontes torrent, TMDB, legendas, Stripe, embeddings, Qdrant e RabbitMQ |
+| Integrações opcionais | Animezey, fontes torrent, TMDB, legendas, Stripe, embeddings, Qdrant e RabbitMQ |
 | Conteúdo | Nunca vem embutido; toda fonte e credencial é fornecida pelo operador ou usuário |
 | Experiência web | Entrada pública, biblioteca autenticada, player, configurações, billing e administração |
 | Clientes externos | API REST para mobile/TV; essas aplicações vivem em repositórios separados |
@@ -127,7 +127,7 @@ graph TD
         WEB[Phoenix + LiveView]
         API[API REST v1]
         AUTH[Accounts + Access]
-        CATALOG[IPTV / GIndex / Torrent]
+        CATALOG[IPTV / Animezey / Torrent]
         BILL[Billing]
         PARTY[Watch Party]
         AI[Descoberta por IA]
@@ -146,7 +146,7 @@ graph TD
 
     subgraph SOURCES["Serviços configurados pelo operador"]
         XT[Provedores Xtream]
-        GIDX[Endpoints GIndex]
+        ANMZ[Endpoints Animezey]
         RQBIT[rqbit]
         TMDB[TMDB / APIs de legenda]
         EMB[Gemini / NVIDIA]
@@ -164,14 +164,14 @@ graph TD
     CATALOG --> L1
     CATALOG --> REDIS
     CATALOG --> XT
-    CATALOG --> GIDX
+    CATALOG --> ANMZ
     CATALOG --> RQBIT
     CATALOG --> TMDB
     WEB --> TOKEN
     API --> TOKEN
     TOKEN --> DELIVERY
     DELIVERY --> XT
-    DELIVERY --> GIDX
+    DELIVERY --> ANMZ
     DELIVERY --> RQBIT
     AI --> EMB
     AI --> QDRANT
@@ -209,7 +209,7 @@ sequenceDiagram
 |------|----------------------------|
 | Contas e autorização | `Streamix.Accounts`, `Streamix.Access` |
 | Catálogo e entrega Xtream | `Streamix.Iptv` |
-| Catálogo GIndex | `Streamix.Gindex` |
+| Catálogo Animezey | `Streamix.Animezey` |
 | Catálogo e reprodução torrent | `Streamix.Torrent` |
 | Billing e regras de acesso | `Streamix.Billing` |
 | Busca e recomendações | `Streamix.AI` |
@@ -229,7 +229,7 @@ sequenceDiagram
 - Catálogo: `/browse`, `/browse/movies`, `/browse/series`, `/browse/animes`, `/search`, `/torrent`
 - Provedores pessoais: `/providers`, `/providers/:provider_id/...`
 - Biblioteca: `/favorites`, `/history`
-- GIndex: `/gindex/...`
+- Animezey: `/gindex/...`
 - Sessões compartilhadas: `/party`, `/party/:invite_code`, `/party/:invite_code/watch`
 - Reprodução: `/watch/:type/:id`
 - Conta e acesso: `/settings`, `/billing`
@@ -360,7 +360,7 @@ autorizado ou habilite uma das fontes de catálogo do sistema.
 | Objetivo               | Variáveis principais                                                                                     |
 |------------------------|----------------------------------------------------------------------------------------------------------|
 | Catálogo Xtream global | `GLOBAL_PROVIDER_ENABLED`, `GLOBAL_PROVIDER_URL`, `GLOBAL_PROVIDER_USERNAME`, `GLOBAL_PROVIDER_PASSWORD` |
-| Catálogo GIndex        | `GINDEX_ENABLED`, `GINDEX_ENDPOINTS`, `GINDEX_SYNC_URL`, `GINDEX_STREAM_URL`                             |
+| Catálogo Animezey        | `ANIMEZEY_ENABLED`, `ANIMEZEY_SESSION_COOKIE`, `ANIMEZEY_SESSION_EXPIRES_AT`                             |
 | Catálogo torrent       | `TORRENT_ENABLED`, `RQBIT_URL`, ajustes dos scrapers BR ([`docs/torrent-br-sources.md`](docs/torrent-br-sources.md)) |
 | Metadados e legendas   | `TMDB_API_TOKEN`, `OPENSUBTITLES_API_KEY`, `SUBDL_API_KEY`                                               |
 | Descoberta semântica   | `QDRANT_ENABLED`, `QDRANT_URL`, `GEMINI_API_KEY` ou `NVIDIA_API_KEY`                                     |
@@ -411,7 +411,7 @@ os três engines do Playwright, smokes mobile/PWA, scan da imagem e validação 
   incompatível, uma fonte malformada ou um upstream indisponível.
 - O suporte offline da PWA cobre o shell da aplicação e metadados selecionados; a reprodução ainda exige uma fonte
   acessível.
-- A sincronização de GIndex e provedores externos precisa respeitar quotas e o comportamento dos tokens upstream.
+- A sincronização de Animezey e provedores externos precisa respeitar quotas e o comportamento dos tokens upstream.
 - A API voltada a TV permanece neste repositório, enquanto as aplicações de TV são mantidas separadamente.
 
 ## :handshake: Contribuição, Segurança e Licença

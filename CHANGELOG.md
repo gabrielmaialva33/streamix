@@ -9,6 +9,10 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ### Added
 
+- Animezey (`animezey.download`) is a first-class provider: its Turnstile session is injected by the operator,
+  the pre-matched media catalog syncs sequentially with resumable Oban cursors and request budgets, and playback
+  resolves short-lived download tickets on demand. Expired sessions mark the provider degraded until renewed.
+
 - `/stations` reads like a TV guide: a numbered channel list beside a featured station (its picture undimmed, the
   title or series and episode large, a bar between start and end times in Brasília time, what follows, "Assistir ao
   vivo"). On a wide screen picking a channel previews it in the feature; on a phone a row tunes straight in. Below,
@@ -95,6 +99,12 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
   TMDB sent them with every detail request and they were dropped. The nightly 05:45 job became
   `BackfillTmdbMetadataWorker`, which fetches genres, keywords and credits in one uncached request per `tmdb_id`,
   four at a time; a job's `"limit"` arg lifts its nightly cap for a one-off catch-up.
+
+### Removed
+
+- Retired the classic GIndex transport, `workers.dev` endpoint pool and folder-scan workers. The production provider
+  migrates in place to `:animezey`; legacy `/gindex/*` routes and `gindex_*` database columns remain only as
+  compatibility names for the existing catalog and viewer history.
 
 ### Changed
 

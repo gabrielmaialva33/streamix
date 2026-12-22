@@ -1,10 +1,9 @@
 defmodule Streamix.Workers.SyncWatchdogWorkerTest do
   use Streamix.DataCase, async: true
 
-  alias Streamix.Gindex
   alias Streamix.Iptv.Provider
   alias Streamix.Repo
-  alias Streamix.Workers.SyncWatchdogWorker
+  alias Streamix.Workers.{SyncAnimezeyProviderWorker, SyncWatchdogWorker}
   alias Streamix.Workers.Torrent.SyncSourceWorker
 
   test "does not fail a torrent provider while a source job is in flight" do
@@ -37,58 +36,25 @@ defmodule Streamix.Workers.SyncWatchdogWorkerTest do
     assert Repo.reload!(provider).sync_status == "failed"
   end
 
-  test "does not fail a GIndex cycle intentionally paused by the daily quota" do
-    provider = gindex_provider()
-    cycle_id = Ecto.UUID.generate()
-    roots = Gindex.sync_roots_for(provider, ~D[2026-08-06])
+  test "leaves an Animezey quota pause with a scheduled continuation untouched" do
+    provider = animezey_provider("paused_quota")
 
-    assert {:ok, cycle} =
-             Gindex.ensure_scan_cycle(provider.id, roots, cycle_id: cycle_id)
-
-    next_resume_at = DateTime.add(DateTime.utc_now(), 3_600, :second)
-
-    Enum.each(cycle.roots, fn root ->
-      assert {:ok, _root} =
-               Gindex.pause_scan_root(root, :quota_exhausted,
-                 quota_count: 8_000,
-                 next_resume_at: next_resume_at
-               )
-    end)
-
-    provider
-    |> Provider.sync_changeset(%{sync_status: "paused_quota"})
-    |> Ecto.Changeset.force_change(:updated_at, stale_timestamp())
-    |> Repo.update!()
+    %{
+      "provider_id" => provider.id,
+      "cursor" => %{"category" => "filmes", "offset" => 100}
+    }
+    |> SyncAnimezeyProviderWorker.new(schedule_in: 3_600)
+    |> Oban.insert!()
 
     assert :ok = SyncWatchdogWorker.perform(%Oban.Job{})
     assert Repo.reload!(provider).sync_status == "paused_quota"
   end
 
-  test "does not fail a GIndex cycle intentionally paused by upstream rate limiting" do
-    provider = gindex_provider()
-    cycle_id = Ecto.UUID.generate()
-    roots = Gindex.sync_roots_for(provider, ~D[2026-08-06])
-
-    assert {:ok, cycle} =
-             Gindex.ensure_scan_cycle(provider.id, roots, cycle_id: cycle_id)
-
-    next_resume_at = DateTime.add(DateTime.utc_now(), 3_600, :second)
-
-    Enum.each(cycle.roots, fn root ->
-      assert {:ok, _root} =
-               Gindex.pause_scan_root(root, :upstream_rate_limited,
-                 error: {:rate_limited, 429, 3_600},
-                 next_resume_at: next_resume_at
-               )
-    end)
-
-    provider
-    |> Provider.sync_changeset(%{sync_status: "paused_upstream"})
-    |> Ecto.Changeset.force_change(:updated_at, stale_timestamp())
-    |> Repo.update!()
+  test "fails an Animezey pause whose continuation disappeared" do
+    provider = animezey_provider("paused_upstream")
 
     assert :ok = SyncWatchdogWorker.perform(%Oban.Job{})
-    assert Repo.reload!(provider).sync_status == "paused_upstream"
+    assert Repo.reload!(provider).sync_status == "failed"
   end
 
   defp torrent_provider do
@@ -104,18 +70,20 @@ defmodule Streamix.Workers.SyncWatchdogWorkerTest do
     |> Repo.insert!()
   end
 
-  defp gindex_provider do
+  defp animezey_provider(status) do
     %Provider{}
     |> Provider.changeset(%{
-      name: "GIndex Watchdog Test",
-      url: "https://gindex-watchdog.example/",
-      gindex_url: "https://gindex-watchdog.example/",
-      provider_type: :gindex,
+      name: "Animezey Watchdog Test",
+      url: "https://animezey.download/",
+      gindex_url: "https://animezey.download/",
+      provider_type: :animezey,
       is_system: true,
       visibility: :global,
-      sync_status: "paused_quota"
+      sync_status: status
     })
     |> Repo.insert!()
+    |> Ecto.Changeset.change(updated_at: stale_timestamp())
+    |> Repo.update!()
   end
 
   defp stale_timestamp do

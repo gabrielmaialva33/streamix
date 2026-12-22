@@ -7,7 +7,7 @@ defmodule Streamix.Iptv.Content.MoviesTitlePromotionTest do
   alias Streamix.Iptv.TmdbClient
 
   setup do
-    provider = global_provider_fixture(%{provider_type: :gindex})
+    provider = global_provider_fixture(%{provider_type: :animezey})
     %{provider: provider}
   end
 

@@ -8,7 +8,7 @@ they are not alternate namespaces for schemas or repositories.
 
 | Boundary | Owns |
 | --- | --- |
-| `Streamix.Catalog` | Catalog browsing, movies, series, episodes, channels, categories, shelves, GIndex views, assets, and canonical catalog identity |
+| `Streamix.Catalog` | Catalog browsing, movies, series, episodes, channels, categories, shelves, Animezey views, assets, and canonical catalog identity |
 | `Streamix.Search` | Search, autocomplete, suggestions, semantic discovery, and provider-scoped search queries |
 | `Streamix.Library` | Favorites, watch history, playback progress, and the personalization refresh caused by library writes |
 | `Streamix.Playback` | Playability checks, source selection, failover ordering, stream URL resolution, proxy delivery, and stream error normalization |

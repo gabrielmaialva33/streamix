@@ -24,23 +24,23 @@ defmodule Streamix.Queue.SyncTaskTest do
       do: {:error, {:vod_sync_failed, :timeout}}
   end
 
-  defmodule GindexStub do
+  defmodule AnimezeyStub do
     def sync_provider(provider) do
-      send(self(), {:gindex_provider, provider.id})
+      send(self(), {:animezey_provider, provider.id})
       {:ok, %{movies_count: 13}}
-    end
-
-    def sync_path(provider, path, kind) do
-      send(self(), {:gindex_path, provider.id, path, kind})
-      {:ok, %{kind => 17}}
     end
   end
 
-  @deps [iptv: IptvStub, gindex: GindexStub]
+  defmodule ExpiredAnimezeyStub do
+    def sync_provider(_provider), do: {:error, :session_required}
+  end
+
+  @deps [iptv: IptvStub, animezey: AnimezeyStub]
 
   test "recognizes only the bounded task protocol" do
     assert SyncTask.supported_type?(:iptv_movies)
-    assert SyncTask.supported_type?("gindex_series")
+    assert SyncTask.supported_type?("animezey_full_sync")
+    refute SyncTask.supported_type?("gindex_series")
     refute SyncTask.supported_type?("unknown")
     refute SyncTask.supported_type?(123)
   end
@@ -80,29 +80,19 @@ defmodule Streamix.Queue.SyncTaskTest do
     end
   end
 
-  describe "execute/2 GIndex routing" do
-    test "routes a full sync through the GIndex facade" do
-      assert {:ok, "gindex_full_sync", %{movies_count: 13}} =
-               execute(%{"type" => "gindex_full_sync", "provider_id" => 7})
+  describe "execute/2 Animezey routing" do
+    test "routes one full sync through the Animezey facade" do
+      assert {:ok, "animezey_full_sync", %{movies_count: 13}} =
+               execute(%{"type" => "animezey_full_sync", "provider_id" => 7})
 
-      assert_receive {:gindex_provider, 7}
+      assert_receive {:animezey_provider, 7}
     end
 
-    test "maps path tasks to their bounded kinds" do
-      cases = [
-        {"gindex_movies", :movies},
-        {"gindex_series", :series},
-        {"gindex_animes", :animes}
-      ]
+    test "discards an expired session instead of retrying without operator action" do
+      opts = Keyword.put(@deps, :animezey, ExpiredAnimezeyStub)
 
-      Enum.each(cases, fn {type, kind} ->
-        path = "/0:/#{kind}/"
-
-        assert {:ok, ^type, %{^kind => 17}} =
-                 execute(%{"type" => type, "provider_id" => 7, "path" => path})
-
-        assert_receive {:gindex_path, 7, ^path, ^kind}
-      end)
+      assert {:error, "animezey_full_sync", :session_required, :discard} =
+               execute(%{"type" => "animezey_full_sync", "provider_id" => 7}, opts)
     end
   end
 
@@ -142,11 +132,6 @@ defmodule Streamix.Queue.SyncTaskTest do
     test "discards tasks whose provider no longer exists" do
       assert {:error, "iptv_live", :provider_not_found, :discard} =
                execute(%{"type" => "iptv_live", "provider_id" => 999})
-    end
-
-    test "requires a non-empty path for GIndex path tasks" do
-      assert {:error, "gindex_movies", {:invalid_task, :path}, :discard} =
-               execute(%{"type" => "gindex_movies", "provider_id" => 7, "path" => "  "})
     end
   end
 

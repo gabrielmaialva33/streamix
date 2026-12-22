@@ -76,13 +76,13 @@ defmodule Streamix.Iptv.Sync.Series.Details do
     cond do
       # GIndex providers do not expose an Xtream `get_series_info`
       # endpoint — seasons / episodes are populated by the folder
-      # walk that runs during sync (`Streamix.Gindex.Sync`).
+      # walk that runs during sync (`Streamix.Animezey.Sync`).
       # The lazy-sync hook in `SeriesOps.get_with_sync!/1` was
       # blowing up here with `URI.encode_www_form(nil)` because the
       # provider has no Xtream credentials. Treat the call as a
       # no-op so the detail page renders the data we already have.
-      provider.provider_type == :gindex ->
-        {:ok, :gindex_no_xtream_sync}
+      provider.provider_type == :animezey ->
+        {:ok, :animezey_no_xtream_sync}
 
       is_nil(provider.username) or is_nil(provider.password) or is_nil(provider.url) ->
         # Defensive: any other provider type that arrives without

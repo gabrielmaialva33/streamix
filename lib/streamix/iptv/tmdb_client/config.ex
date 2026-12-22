@@ -1,7 +1,7 @@
 defmodule Streamix.Iptv.TmdbClient.Config do
   @moduledoc false
 
-  @type profile :: :default | :gindex
+  @type profile :: :default | :animezey
 
   @spec enabled?(profile()) :: boolean()
   def enabled?(profile \\ :default) do
@@ -19,14 +19,14 @@ defmodule Streamix.Iptv.TmdbClient.Config do
   @spec config(profile()) :: keyword()
   def config(:default), do: Application.get_env(:streamix, :tmdb, [])
 
-  def config(:gindex) do
+  def config(:animezey) do
     default = Application.get_env(:streamix, :tmdb, [])
-    override = Application.get_env(:streamix, :tmdb_gindex, [])
+    override = Application.get_env(:streamix, :tmdb_animezey, [])
     Keyword.merge(default, override)
   end
 
   def config(_unsupported_profile), do: config(:default)
 
-  defp normalize_profile(:gindex), do: :gindex
+  defp normalize_profile(:animezey), do: :animezey
   defp normalize_profile(_profile), do: :default
 end

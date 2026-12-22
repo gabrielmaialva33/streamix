@@ -9,7 +9,7 @@ defmodule Streamix.Operations do
 
   import Ecto.Query
 
-  alias Streamix.{BuildInfo, Gindex, Providers, Qoe, Repo, Torrent}
+  alias Streamix.{Animezey, BuildInfo, Providers, Qoe, Repo, Torrent}
 
   @event_table :streamix_operations_events
 
@@ -29,7 +29,7 @@ defmodule Streamix.Operations do
       qoe: Qoe.summary(),
       providers: %{status: :unknown, counts: %{}},
       torrent: %{status: :unknown, active_torrents: 0, message: "carregando"},
-      gindex: %{quota: %{count: 0, limit: 0, percent: 0}, telemetry: %{}, endpoints: []},
+      animezey: %{quota: %{count: 0, limit: 0, percent: 0}, telemetry: %{}, endpoints: []},
       events: event_summary()
     }
   end
@@ -40,7 +40,7 @@ defmodule Streamix.Operations do
       revision: release_revision(),
       providers: Providers.cached_provider_health_summary(),
       torrent: Torrent.health(),
-      gindex: Gindex.operations_status(),
+      animezey: Animezey.operations_status(),
       events: event_summary()
     }
   end

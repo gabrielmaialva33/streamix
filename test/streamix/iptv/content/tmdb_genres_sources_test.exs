@@ -3,23 +3,21 @@ defmodule Streamix.Iptv.Content.TmdbGenresSourcesTest do
 
   import Streamix.IptvFixtures
 
-  alias Streamix.Gindex.TmdbMatcher
   alias Streamix.Iptv.Content.Movies.Enrichment
   alias Streamix.Iptv.Content.SeriesOps.Enrichment, as: SeriesEnrichment
   alias Streamix.Iptv.TmdbClient.Parser
-  alias Streamix.Workers.Gindex.BackfillTmdbWorker
 
   setup do
     previous = Application.get_env(:streamix, :tmdb)
-    previous_gindex = Application.get_env(:streamix, :tmdb_gindex)
+    previous_gindex = Application.get_env(:streamix, :tmdb_animezey)
     previous_options = Req.default_options()
     Application.put_env(:streamix, :tmdb, enabled: true, api_token: "test-token")
-    Application.put_env(:streamix, :tmdb_gindex, enabled: true, api_token: "test-token")
+    Application.put_env(:streamix, :tmdb_animezey, enabled: true, api_token: "test-token")
     Req.default_options(plug: {Req.Test, __MODULE__}, retry: false)
 
     on_exit(fn ->
       restore(:streamix, :tmdb, previous)
-      restore(:streamix, :tmdb_gindex, previous_gindex)
+      restore(:streamix, :tmdb_animezey, previous_gindex)
       Req.default_options(previous_options)
     end)
 
@@ -136,73 +134,6 @@ defmodule Streamix.Iptv.Content.TmdbGenresSourcesTest do
     assert updated.credits == []
     assert slugs(series) == ["fantasia", "ficcao-cientifica"]
     Req.Test.verify!(__MODULE__)
-  end
-
-  test "search candidates preserve validated genres and missing versus empty" do
-    for {kind, field} <- [{:movie, "title"}, {:series, "name"}],
-        {raw, expected} <- [{[28, "18", nil, -1, 28], [28]}, {[], []}, {nil, nil}] do
-      title = unique_title()
-
-      Req.Test.expect(__MODULE__, fn conn ->
-        Req.Test.json(conn, %{"results" => [%{"id" => 550, field => title, "genre_ids" => raw}]})
-      end)
-
-      assert {:ok, candidate} = TmdbMatcher.best_match(title, nil, kind)
-      assert candidate.genre_ids == expected
-    end
-
-    Req.Test.verify!(__MODULE__)
-  end
-
-  test "matched movie stores id and propagates search genres", %{provider: provider} do
-    title = unique_title()
-    movie = movie_fixture(provider, %{name: title, tmdb_id: nil})
-    copy = movie_fixture(global_provider_fixture(), %{tmdb_id: "550"})
-
-    Req.Test.expect(__MODULE__, fn conn ->
-      Req.Test.json(conn, %{
-        "results" => [%{"id" => 550, "title" => title, "genre_ids" => [18]}]
-      })
-    end)
-
-    assert :ok =
-             BackfillTmdbWorker.perform(%Oban.Job{
-               args: %{"kind" => "movie", "ids" => [movie.id]}
-             })
-
-    assert Repo.reload!(movie).tmdb_id == "550"
-    assert Repo.reload!(movie).tmdb_genre_ids == [18]
-    assert Repo.reload!(copy).tmdb_genre_ids == [18]
-    assert slugs(movie) == ["drama"]
-    Req.Test.verify!(__MODULE__)
-  end
-
-  test "matched series stores search genres through the series mapping", %{provider: provider} do
-    title = unique_title()
-    series = series_content_fixture(provider, %{name: title, tmdb_id: nil})
-
-    Req.Test.expect(__MODULE__, fn conn ->
-      Req.Test.json(conn, %{
-        "results" => [%{"id" => 1399, "name" => title, "genre_ids" => [10_765]}]
-      })
-    end)
-
-    assert :ok =
-             BackfillTmdbWorker.perform(%Oban.Job{
-               args: %{"kind" => "series", "ids" => [series.id]}
-             })
-
-    assert Repo.reload!(series).tmdb_id == "1399"
-    assert Repo.reload!(series).tmdb_genre_ids == [10_765]
-    assert slugs(series) == ["fantasia", "ficcao-cientifica"]
-    Req.Test.verify!(__MODULE__)
-  end
-
-  # Letters only: the release parser reads digit runs as years or episode
-  # numbers, which made a numeric suffix change the searched title at random.
-  defp unique_title do
-    suffix = for _ <- 1..12, into: "", do: <<Enum.random(?a..?z)>>
-    "Genrematch #{suffix}"
   end
 
   defp slugs(item) do

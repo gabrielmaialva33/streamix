@@ -11,7 +11,7 @@ defmodule Streamix.Iptv.Content.GindexMoviesTest do
   setup do
     Cache.delete(Keys.gindex_genres(:movies))
     on_exit(fn -> Cache.delete(Keys.gindex_genres(:movies)) end)
-    %{drive: global_provider_fixture(%{provider_type: :gindex})}
+    %{drive: global_provider_fixture(%{provider_type: :animezey})}
   end
 
   defp drive_movie(drive, attrs) do

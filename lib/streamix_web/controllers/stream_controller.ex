@@ -12,7 +12,7 @@ defmodule StreamixWeb.StreamController do
 
   require Logger
 
-  alias Streamix.Gindex
+  alias Streamix.Animezey
   alias Streamix.Providers
   alias Streamix.PublicUrls
   alias Streamix.SafeLog
@@ -94,7 +94,7 @@ defmodule StreamixWeb.StreamController do
   Phoenix/Finch chunk pump.
 
   Authentication: the request must carry an `X-Internal-Auth` header
-  whose value matches `:gindex_resolve_secret`. The token's own
+  whose value matches `:animezey_resolve_secret`. The token's own
   `bypass_subscription` flag is honored, so catalog-minted tokens
   (which set it) keep working when the resolve hop is reached from a
   hostname that doesn't forward the original `X-API-Key`.
@@ -136,11 +136,11 @@ defmodule StreamixWeb.StreamController do
   def resolve(conn, _), do: StreamErrors.halt(conn, :missing_token)
 
   defp check_internal_auth(conn) do
-    expected = Application.get_env(:streamix, :gindex_resolve_secret)
+    expected = Application.get_env(:streamix, :animezey_resolve_secret)
 
     cond do
       is_nil(expected) or expected == "" ->
-        Logger.error("Stream resolve: :gindex_resolve_secret not configured")
+        Logger.error("Stream resolve: :animezey_resolve_secret not configured")
         {:halt, StreamErrors.halt(conn, :unauthorized)}
 
       Plug.Conn.get_req_header(conn, "x-internal-auth") == [expected] ->
@@ -226,16 +226,16 @@ defmodule StreamixWeb.StreamController do
   }
 
   defp token_error(conn, {:quota_exhausted, _count}) do
-    Streamix.Playback.stream_capacity_refused(:gindex_quota)
+    Streamix.Playback.stream_capacity_refused(:animezey_quota)
 
     StreamErrors.halt(conn, :provider_capacity_exhausted,
-      retry_after: Gindex.seconds_until_quota_reset()
+      retry_after: Animezey.seconds_until_quota_reset()
     )
   end
 
   defp token_error(conn, {:rate_limited, status, retry_after})
        when status in [429, 503] and is_integer(retry_after) do
-    Streamix.Playback.stream_capacity_refused(:gindex_rate_limited)
+    Streamix.Playback.stream_capacity_refused(:animezey_rate_limited)
 
     StreamErrors.halt(conn, :provider_capacity_exhausted, retry_after: retry_after)
   end

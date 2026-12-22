@@ -51,7 +51,7 @@ defmodule Streamix.Providers.LifecycleTest do
       stale_sync = provider_fixture(user, %{sync_status: "syncing"})
 
       stale_gindex =
-        global_provider_fixture(%{provider_type: :gindex, sync_status: "paused_quota"})
+        global_provider_fixture(%{provider_type: :animezey, sync_status: "paused_quota"})
 
       ignored_torrent =
         global_provider_fixture(%{
@@ -241,7 +241,7 @@ defmodule Streamix.Providers.LifecycleTest do
       provider =
         global_provider_fixture(%{
           name: "GIndex Boundary",
-          provider_type: :gindex,
+          provider_type: :animezey,
           gindex_url: "https://sync.gindex.example"
         })
 
@@ -254,7 +254,7 @@ defmodule Streamix.Providers.LifecycleTest do
       })
       |> Repo.insert!()
 
-      assert {:ok, source} = Streamix.Providers.gindex_sync_source(provider)
+      assert {:ok, source} = Streamix.Providers.animezey_sync_source(provider)
 
       assert source == %{
                provider_id: provider.id,
@@ -271,16 +271,18 @@ defmodule Streamix.Providers.LifecycleTest do
       user = user_fixture()
       xtream_provider = provider_fixture(user)
 
-      assert {:error, :not_gindex_provider} =
-               Streamix.Providers.gindex_sync_source(xtream_provider)
+      assert {:error, :not_animezey_provider} =
+               Streamix.Providers.animezey_sync_source(xtream_provider)
 
-      assert {:error, :gindex_provider_not_found} =
-               Streamix.Providers.update_gindex_sync(xtream_provider.id, %{sync_status: "syncing"})
+      assert {:error, :animezey_provider_not_found} =
+               Streamix.Providers.update_animezey_sync(xtream_provider.id, %{
+                 sync_status: "syncing"
+               })
 
-      gindex_provider = global_provider_fixture(%{provider_type: :gindex})
+      gindex_provider = global_provider_fixture(%{provider_type: :animezey})
 
       assert :ok =
-               Streamix.Providers.update_gindex_sync(gindex_provider.id, %{
+               Streamix.Providers.update_animezey_sync(gindex_provider.id, %{
                  sync_status: "completed",
                  movies_count: 12,
                  series_count: 7
@@ -291,8 +293,8 @@ defmodule Streamix.Providers.LifecycleTest do
       assert updated.movies_count == 12
       assert updated.series_count == 7
 
-      assert {:error, {:invalid_gindex_sync_fields, [:unknown_count]}} =
-               Streamix.Providers.update_gindex_sync(gindex_provider.id, %{unknown_count: 99})
+      assert {:error, {:invalid_animezey_sync_fields, [:unknown_count]}} =
+               Streamix.Providers.update_animezey_sync(gindex_provider.id, %{unknown_count: 99})
     end
   end
 

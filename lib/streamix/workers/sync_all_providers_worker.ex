@@ -7,7 +7,7 @@ defmodule Streamix.Workers.SyncAllProvidersWorker do
   `SyncGlobalProviderWorker`. Keeping it out of this dispatcher prevents
   overlapping syncs against the same provider and catalog rows.
 
-  GIndex has its own dispatcher (`SyncGindexProviderWorker`) that fans
+  Animezey has its own dispatcher (`SyncAnimezeyProviderWorker`) that fans
   out to per-root `ScanRootWorker`s with bounded timeouts. Torrent
   aggregators are credential-less and run through
   `SyncTorrentProviderWorker`. Both would crash here:

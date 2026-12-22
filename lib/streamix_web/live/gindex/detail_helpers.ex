@@ -5,7 +5,7 @@ defmodule StreamixWeb.Gindex.DetailHelpers do
   keep this module trivially testable.
   """
 
-  alias Streamix.Gindex
+  alias Streamix.Animezey
   alias StreamixWeb.Content.DetailComponents
   alias StreamixWeb.Content.DisplayTitle
 
@@ -20,7 +20,7 @@ defmodule StreamixWeb.Gindex.DetailHelpers do
       if is_binary(title) and String.trim(title) != "" and title != name do
         title
       else
-        Gindex.clean_display_title(name)
+        Animezey.clean_display_title(name)
       end
 
     DisplayTitle.title(raw)
@@ -36,7 +36,7 @@ defmodule StreamixWeb.Gindex.DetailHelpers do
       if is_binary(title) and String.trim(title) != "" do
         title
       else
-        Gindex.clean_display_title(Map.get(entity, :name))
+        Animezey.clean_display_title(Map.get(entity, :name))
       end
 
     DisplayTitle.title(raw)

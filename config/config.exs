@@ -269,23 +269,12 @@ config :streamix, Oban,
     # Title tag classification: its own lane, so an hours-long embedding
     # reindex on :ai never holds it back (and vice versa).
     tags: 1,
-    # GIndex ingestion: a small dispatcher queue that just enqueues work.
-    # EndpointManager keeps an ordered two-Worker pool for whole-listing
-    # failover; it does not split one paginated walk across both hosts.
-    gindex_dispatch: 1,
-    # Concurrency 1: parallel scan roots previously tipped the shared
-    # third-party Workers into cascading 500/503 responses. Serializing
-    # roots costs nothing on wall-clock because the 1 q/s Pacer is the
-    # actual bottleneck, and it prevents independent walks competing for
-    # opaque upstream capacity.
-    gindex_scan: 1,
-    # TMDB enrichment for gindex rows. Concurrency of 3 matches the
-    # pool of 3 tokens (round-robin) so each worker runs on its own
-    # bucket and nobody blocks each other on 429s.
-    gindex_enrich: 3,
+    # Animezey catalog ingestion is sequential by design. The process-local
+    # cursor and the 1 q/s pacer bound upstream load; Oban owns resumability.
+    animezey_sync: 1,
     # TMDB *details* backfill for rows that already carry a tmdb_id. Each job
     # runs two enrichments in parallel, so 2 keeps the peak at 4 inflight —
-    # under the gindex pacer's allowance even when gindex_enrich is busy.
+    # under the animezey pacer's allowance even when animezey detail backfill is busy.
     tmdb_details: 2,
     # Torrent ingestion. Concurrency 2 keeps two sources walking in
     # parallel without overwhelming any single upstream — each source
@@ -301,13 +290,13 @@ config :streamix, Oban,
     # for debugging a failed run.
     {Oban.Pruner, max_age: 86_400},
     # Lifeline is the last-resort guard for a genuinely wedged node. Keep
-    # this above the longest legitimate worker timeout (GIndex/AI/torrent
+    # this above the longest legitimate worker timeout (Animezey/AI/torrent
     # are capped at 2h30) so a live job is never made available a second
     # time. Single-node deploy restarts are recovered immediately by
     # Streamix.ObanStartupRecovery instead of waiting for this threshold.
     {Oban.Lifeline, rescue_after: :timer.hours(3)},
     # Keeps the partial indexes on oban_jobs healthy — noticeable on a
-    # queue that churns thousands of jobs per week like gindex_scan.
+    # queue that churns thousands of jobs per week like animezey_sync.
     {Oban.Reindexer, schedule: "@weekly"},
     {Oban.Cron,
      crontab: [
@@ -324,16 +313,15 @@ config :streamix, Oban,
        {"10 */4 * * *", Streamix.Workers.SyncGlobalProviderWorker},
        # Guides of every active Xtream provider, not only the one a page shows.
        {"40 * * * *", Streamix.Workers.SyncDueEpgWorker},
-       # Sync GIndex providers daily at 3 AM
-       {"0 3 * * *", Streamix.Workers.SyncGindexProviderWorker},
-       # Reconcile durable GIndex cursors after a release/container replacement.
-       {"@reboot", Streamix.Workers.SyncGindexProviderWorker},
-       # TMDB lookup for freshly-ingested gindex rows (poster + tmdb_id).
+       # Sync Animezey providers daily at 3 AM
+       {"0 3 * * *", Streamix.Workers.SyncAnimezeyProviderWorker},
+       # Reconcile durable Animezey cursors after a release/container replacement.
+       {"@reboot", Streamix.Workers.SyncAnimezeyProviderWorker},
+       # TMDB lookup for freshly-ingested animezey rows (poster + tmdb_id).
        # 30min after the sync gives the orchestrator time to finalize.
        # The orchestrator also auto-triggers this worker on
        # sync_status=completed; this cron is the safety net for runs
        # that ended in "failed" or when the auto-trigger didn't fire.
-       {"30 3 * * *", Streamix.Workers.Gindex.BackfillTmdbWorker},
        # Read TMDB details (plot, rating, tagline, trailer) for rows the
        # poster backfill matched but never read. 04:45 clears the 03:30
        # matcher and the 04:00 asset backfill, which share TMDB tokens.
@@ -393,7 +381,7 @@ config :streamix, :rabbitmq,
     virtual_host: "/"
   ],
   # Broadway pipeline settings
-  # IMPORTANT: Keep concurrency at 1 for GIndex to avoid rate limiting
+  # IMPORTANT: Keep concurrency at 1 for Animezey to avoid rate limiting
   broadway: [
     processor_concurrency: 1,
     batcher_concurrency: 1,

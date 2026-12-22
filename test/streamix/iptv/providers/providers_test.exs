@@ -20,7 +20,7 @@ defmodule Streamix.Iptv.ProvidersTest do
       attrs =
         valid_provider_attrs(%{
           is_system: true,
-          provider_type: :gindex,
+          provider_type: :animezey,
           visibility: :global,
           sync_status: "completed",
           server_info: %{"forged" => true}
@@ -76,7 +76,7 @@ defmodule Streamix.Iptv.ProvidersTest do
                Streamix.Providers.update_user_provider(owner.id, provider, %{
                  name: "Safe rename",
                  is_system: true,
-                 provider_type: :gindex,
+                 provider_type: :animezey,
                  visibility: :global
                })
 
@@ -86,7 +86,7 @@ defmodule Streamix.Iptv.ProvidersTest do
                Streamix.Providers.update_user_provider(owner.id, provider, %{
                  name: "Safe rename",
                  is_system: true,
-                 provider_type: :gindex
+                 provider_type: :animezey
                })
 
       assert updated.name == "Safe rename"

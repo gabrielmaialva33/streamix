@@ -53,7 +53,7 @@ defmodule StreamixWeb.PlayerLiveTest do
       Enum.into(attrs, %{
         visibility: "global",
         is_system: true,
-        provider_type: :gindex,
+        provider_type: :animezey,
         is_active: true,
         url: "http://127.0.0.1:65535",
         gindex_url: "http://127.0.0.1:65535"

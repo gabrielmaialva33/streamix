@@ -116,7 +116,7 @@ defmodule Streamix.Workers.EpisodeDetailsWorker do
   # answer, and re-asking nightly is what the column exists to prevent. A crash
   # leaves it unstamped, so the next pass picks it up.
   defp enrich_season(season) do
-    profile = if season.gindex, do: :gindex, else: :default
+    profile = if season.gindex, do: :animezey, else: :default
 
     filled =
       case TmdbClient.get_season(season.series_tmdb_id, season.season_number, profile: profile) do

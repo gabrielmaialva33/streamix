@@ -7,7 +7,7 @@ defmodule Streamix.Torrent.Sync do
   rate limit, and upserts the result into the `movies` +
   `torrent_streams` tables.
 
-  Mirrors `Streamix.Gindex.Sync.sync_provider/1` in shape so the
+  Mirrors `Streamix.Animezey.Sync.sync_provider/2` in shape so the
   worker layer can stay consistent across catalogs.
   """
 

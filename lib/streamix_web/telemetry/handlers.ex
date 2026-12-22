@@ -54,9 +54,8 @@ defmodule StreamixWeb.Telemetry.Handlers do
       [:oban, :job, :start],
       [:oban, :job, :stop],
       [:oban, :job, :exception],
-      # GIndex scan workers
-      [:streamix, :gindex, :scan_root, :stop],
-      [:streamix, :gindex, :scan_root, :meta_write_failed],
+      # Animezey catalog worker
+      [:streamix, :animezey, :sync, :stop],
       # Stream token audit
       [:streamix, :stream_token, :bypass_used],
       [:streamix, :torrent, :session, :state],
@@ -130,17 +129,13 @@ defmodule StreamixWeb.Telemetry.Handlers do
     )
   end
 
-  def handle_event([:streamix, :gindex, :scan_root, :stop], measurements, meta, _) do
+  def handle_event([:streamix, :animezey, :sync, :stop], measurements, meta, _) do
     duration_ms = measurements[:duration_ms] || 0
 
     Logger.info(
-      "[GIndex ScanRoot] done provider=#{meta[:provider_id]} kind=#{meta[:kind]} " <>
+      "[Animezey Sync] done provider=#{meta[:provider_id]} status=#{meta[:status]} " <>
         "duration=#{duration_ms}ms"
     )
-  end
-
-  def handle_event([:streamix, :gindex, :scan_root, :meta_write_failed], _, meta, _) do
-    Logger.error("[GIndex ScanRoot] meta write failed: #{inspect(meta)}")
   end
 
   def handle_event([:streamix, :stream_token, :bypass_used], _, _meta, _) do

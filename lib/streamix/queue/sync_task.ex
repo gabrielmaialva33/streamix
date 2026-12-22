@@ -3,17 +3,15 @@ defmodule Streamix.Queue.SyncTask do
   Validates and executes one distributed sync task.
 
   RabbitMQ payloads are external input, so this module owns their decoding,
-  shape validation, provider lookup and retry classification. The Broadway
-  pipeline remains a transport adapter and domain work crosses only the public
-  IPTV and GIndex facades.
+  shape validation, provider lookup and retry classification. Animezey has one
+  whole-catalog task; folder fan-out is intentionally not part of its contract.
   """
 
-  alias Streamix.Gindex
-  alias Streamix.Providers
+  alias Streamix.{Animezey, Providers}
 
   @type task_type :: String.t()
   @type failure_action :: :discard | :retry
-  @type execute_option :: {:iptv, module()} | {:gindex, module()}
+  @type execute_option :: {:iptv, module()} | {:animezey, module()}
   @type outcome ::
           {:ok, task_type(), term()}
           | {:error, task_type() | nil, term(), failure_action()}
@@ -25,13 +23,7 @@ defmodule Streamix.Queue.SyncTask do
     "iptv_series" => {:series, :series}
   }
 
-  @gindex_tasks %{
-    "gindex_movies" => :movies,
-    "gindex_series" => :series,
-    "gindex_animes" => :animes
-  }
-
-  @supported_types ["gindex_full_sync" | Map.keys(@gindex_tasks) ++ Map.keys(@iptv_tasks)]
+  @supported_types ["animezey_full_sync" | Map.keys(@iptv_tasks)]
 
   @doc false
   @spec supported_type?(term()) :: boolean()
@@ -39,16 +31,6 @@ defmodule Streamix.Queue.SyncTask do
   def supported_type?(type) when is_binary(type), do: type in @supported_types
   def supported_type?(_type), do: false
 
-  @doc """
-  Decodes and executes a JSON task payload.
-
-  Invalid or permanently unprocessable tasks are marked `:discard`, allowing
-  the RabbitMQ adapter to dead-letter them immediately. Runtime failures are
-  marked `:retry` and keep the queue's bounded retry policy.
-
-  The dependency options are intentionally explicit so routing and failure
-  behavior can be tested without a live provider or RabbitMQ connection.
-  """
   @spec execute(term(), [execute_option()]) :: outcome()
   def execute(payload, opts \\ [])
 
@@ -62,9 +44,8 @@ defmodule Streamix.Queue.SyncTask do
     end
   end
 
-  def execute(_payload, opts) when is_list(opts) do
-    {:error, nil, {:invalid_task, :expected_binary}, :discard}
-  end
+  def execute(_payload, opts) when is_list(opts),
+    do: {:error, nil, {:invalid_task, :expected_binary}, :discard}
 
   defp execute_task(%{"type" => type} = task, opts)
        when is_binary(type) and byte_size(type) in 1..100 do
@@ -76,36 +57,21 @@ defmodule Streamix.Queue.SyncTask do
   end
 
   defp execute_task(%{}, _opts), do: {:error, nil, {:invalid_task, :type}, :discard}
+  defp execute_task(_task, _opts), do: {:error, nil, {:invalid_task, :expected_object}, :discard}
 
-  defp execute_task(_task, _opts),
-    do: {:error, nil, {:invalid_task, :expected_object}, :discard}
-
-  defp run_task("gindex_full_sync", task, opts) do
+  defp run_task("animezey_full_sync", task, opts) do
     iptv = Keyword.get(opts, :iptv, Providers)
-    gindex = Keyword.get(opts, :gindex, Gindex)
+    animezey = Keyword.get(opts, :animezey, Animezey)
 
     with {:ok, provider} <- fetch_provider(task, iptv) do
-      gindex.sync_provider(provider)
+      animezey.sync_provider(provider)
     end
   end
 
   defp run_task(type, task, opts) do
-    cond do
-      Map.has_key?(@gindex_tasks, type) -> run_gindex_path(type, task, opts)
-      Map.has_key?(@iptv_tasks, type) -> run_iptv_section(type, task, opts)
-      true -> {:error, {:unknown_task_type, type}}
-    end
-  end
-
-  defp run_gindex_path(type, task, opts) do
-    iptv = Keyword.get(opts, :iptv, Providers)
-    gindex = Keyword.get(opts, :gindex, Gindex)
-    kind = Map.fetch!(@gindex_tasks, type)
-
-    with {:ok, provider} <- fetch_provider(task, iptv),
-         {:ok, path} <- fetch_path(task) do
-      gindex.sync_path(provider, path, kind)
-    end
+    if Map.has_key?(@iptv_tasks, type),
+      do: run_iptv_section(type, task, opts),
+      else: {:error, {:unknown_task_type, type}}
   end
 
   defp run_iptv_section(type, task, opts) do
@@ -152,19 +118,12 @@ defmodule Streamix.Queue.SyncTask do
 
   defp parse_positive_integer(_value), do: :error
 
-  defp fetch_path(%{"path" => path}) when is_binary(path) do
-    if String.trim(path) == "", do: {:error, {:invalid_task, :path}}, else: {:ok, path}
-  end
-
-  defp fetch_path(_task), do: {:error, {:invalid_task, :path}}
-
   defp failure_action({:invalid_task, _field}), do: :discard
   defp failure_action({:unknown_task_type, _type}), do: :discard
   defp failure_action(:provider_not_found), do: :discard
-  defp failure_action(:not_gindex_provider), do: :discard
+  defp failure_action(:not_animezey_provider), do: :discard
   defp failure_action(:not_xtream_provider), do: :discard
-  defp failure_action(:invalid_sync_path), do: :discard
-  defp failure_action({:unsupported_kind, _kind}), do: :discard
+  defp failure_action(:session_required), do: :discard
   defp failure_action({:unsupported_sync_section, _section}), do: :discard
   defp failure_action(_reason), do: :retry
 end

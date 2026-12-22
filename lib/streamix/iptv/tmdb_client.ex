@@ -8,7 +8,7 @@ defmodule Streamix.Iptv.TmdbClient do
 
   Profiles:
     * `:default` - reads `config :streamix, :tmdb`
-    * `:gindex` - reads `config :streamix, :tmdb_gindex`, merged over default
+    * `:animezey` - reads `config :streamix, :tmdb_animezey`, merged over default
 
   All public fetch/search functions accept an optional `:profile` in their
   `opts`.

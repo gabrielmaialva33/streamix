@@ -14,7 +14,6 @@ defmodule Streamix.Iptv.Sync do
   - `Sync.Cleanup` - Orphaned user data cleanup
   """
 
-  alias Streamix.Gindex
   alias Streamix.Iptv.Provider
   alias Streamix.Iptv.Sync.{Categories, Cleanup, Live, Movies, Series, Telemetry}
   alias Streamix.Repo
@@ -86,9 +85,8 @@ defmodule Streamix.Iptv.Sync do
     * `:batch_size` - When using `:enqueue`, the number of series per batch job (default: 50)
 
   """
-  def sync_all(%Provider{provider_type: :gindex} = provider, _opts) do
-    # Route GIndex providers to specialized sync module
-    Gindex.sync_provider(provider)
+  def sync_all(%Provider{provider_type: :animezey} = provider, opts) do
+    Streamix.Animezey.sync_provider(provider, opts)
   end
 
   def sync_all(%Provider{} = provider, opts) do

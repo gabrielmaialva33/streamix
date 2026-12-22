@@ -3,14 +3,13 @@ defmodule Streamix.Providers do
   Application boundary for media-source provider lifecycle and availability.
 
   This module owns provider lookup, visibility, persistence, synchronization,
-  runtime health, and the synthetic global/GIndex/torrent providers. Modules
+  runtime health, and the synthetic global/Animezey/torrent providers. Modules
   under `Streamix.Iptv.*` remain implementation details behind this API.
   """
 
   alias Streamix.Iptv.{
-    Content.GindexInventory,
+    AnimezeyProvider,
     EmbedplayProvider,
-    GIndexProvider,
     GlobalProvider,
     Provider,
     ProviderHealth,
@@ -37,33 +36,29 @@ defmodule Streamix.Providers do
   defdelegate list_personal_xtream_providers(), to: ProviderStore, as: :list_personal_xtream
   defdelegate get_playable_provider(user_id, provider_id), to: ProviderStore, as: :get_playable
 
-  # GIndex synchronization metadata
+  # Animezey synchronization metadata
 
-  @type gindex_sync_drive :: %{kind: String.t(), metadata: map()}
-  @type gindex_sync_source :: %{
+  @type animezey_sync_drive :: %{kind: String.t(), metadata: map()}
+  @type animezey_sync_source :: %{
           provider_id: pos_integer(),
           name: String.t(),
           base_url: String.t(),
-          drives: [gindex_sync_drive()]
+          drives: [animezey_sync_drive()]
         }
 
-  @spec gindex_sync_source(term()) ::
-          {:ok, gindex_sync_source()} | {:error, :not_gindex_provider}
-  defdelegate gindex_sync_source(provider), to: ProviderStore
+  @spec animezey_sync_source(term()) ::
+          {:ok, animezey_sync_source()} | {:error, :not_animezey_provider}
+  defdelegate animezey_sync_source(provider), to: ProviderStore
 
-  @spec gindex_known_paths(pos_integer(), :movies | :series | :animes) ::
-          MapSet.t(String.t())
-  defdelegate gindex_known_paths(provider_id, kind), to: GindexInventory, as: :known_paths
-
-  @spec update_gindex_sync(pos_integer(), map()) ::
+  @spec update_animezey_sync(pos_integer(), map()) ::
           :ok
-          | {:error, :gindex_provider_not_found | {:invalid_gindex_sync_fields, term()}}
+          | {:error, :animezey_provider_not_found | {:invalid_animezey_sync_fields, term()}}
           | {:error, Ecto.Changeset.t()}
-  defdelegate update_gindex_sync(provider_id, attrs), to: ProviderStore
+  defdelegate update_animezey_sync(provider_id, attrs), to: ProviderStore
 
-  @spec refresh_gindex_counts(pos_integer(), map()) ::
-          {:ok, Provider.t()} | {:error, :gindex_provider_not_found | Ecto.Changeset.t()}
-  defdelegate refresh_gindex_counts(provider_id, attrs \\ %{}), to: ProviderStore
+  @spec refresh_animezey_counts(pos_integer(), map()) ::
+          {:ok, Provider.t()} | {:error, :animezey_provider_not_found | Ecto.Changeset.t()}
+  defdelegate refresh_animezey_counts(provider_id, attrs \\ %{}), to: ProviderStore
 
   # Torrent synchronization metadata
 
@@ -124,11 +119,13 @@ defmodule Streamix.Providers do
   # from browsing while playback is systematically failing.
   defdelegate mark_embedplay_degraded(reason), to: EmbedplayProvider, as: :mark_degraded
   defdelegate mark_embedplay_healthy(), to: EmbedplayProvider, as: :mark_healthy
+  defdelegate mark_animezey_degraded(reason), to: AnimezeyProvider, as: :mark_degraded
+  defdelegate mark_animezey_healthy(), to: AnimezeyProvider, as: :mark_healthy
 
   defdelegate global_provider_enabled?(), to: GlobalProvider, as: :enabled?
   defdelegate ensure_global_provider(owner \\ nil), to: GlobalProvider, as: :ensure_exists!
-  defdelegate gindex_provider_enabled?(), to: GIndexProvider, as: :enabled?
-  defdelegate ensure_gindex_provider(), to: GIndexProvider, as: :ensure_exists!
+  defdelegate animezey_provider_enabled?(), to: AnimezeyProvider, as: :enabled?
+  defdelegate ensure_animezey_provider(), to: AnimezeyProvider, as: :ensure_exists
   defdelegate torrent_provider_enabled?(), to: TorrentProvider, as: :enabled?
   defdelegate ensure_torrent_provider(), to: TorrentProvider, as: :ensure_exists!
   defdelegate get_torrent_provider(), to: TorrentProvider, as: :get
