@@ -776,7 +776,14 @@ live_connection_ceiling =
     value -> RuntimeConfig.integer!("LIVE_CONNECTION_CEILING", value, 1, min: 1)
   end
 
+account_connection_limit =
+  case get_env.("ACCOUNT_CONNECTION_LIMIT") do
+    value when value in [nil, ""] -> nil
+    value -> RuntimeConfig.integer!("ACCOUNT_CONNECTION_LIMIT", value, 1, min: 1)
+  end
+
 config :streamix,
+  account_connection_limit: account_connection_limit,
   iptv_upstream_user_agent: get_env.("IPTV_UPSTREAM_USER_AGENT") || "IPTVSmartersPlayer",
   live_connection_ceiling: live_connection_ceiling,
   live_multiplexer_enabled:

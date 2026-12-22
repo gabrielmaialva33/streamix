@@ -154,6 +154,50 @@ defmodule Streamix.Iptv.Streaming.ProviderRuntimeTest do
     assert ProviderRuntime.snapshot(provider_id).dimensions.vod.status == :unhealthy
   end
 
+  test "account_connection_limit caps both live and VOD leases" do
+    provider_id = 109
+    previous_acl = Application.get_env(:streamix, :account_connection_limit)
+    previous_vod = Application.get_env(:streamix, :vod_connection_ceiling)
+    Application.put_env(:streamix, :account_connection_limit, 2)
+    Application.put_env(:streamix, :vod_connection_ceiling, 10)
+
+    on_exit(fn ->
+      restore_env(:account_connection_limit, previous_acl)
+      restore_env(:vod_connection_ceiling, previous_vod)
+    end)
+
+    ProviderRuntime.put_capabilities(provider_id, capabilities(max_connections: 5))
+
+    live_lease = acquire_leases(provider_id, :live, 1)
+    vod_lease = acquire_leases(provider_id, :vod, 1)
+    assert {:error, :capacity_exhausted} = ProviderRuntime.acquire(provider_id, :live)
+    assert {:error, :capacity_exhausted} = ProviderRuntime.acquire(provider_id, :vod)
+
+    assert %{capacity: %{account_limit: 2, leased_connections: 2}} =
+             ProviderRuntime.snapshot(provider_id)
+
+    Enum.each(live_lease ++ vod_lease, &ProviderRuntime.release/1)
+  end
+
+  test "without account_connection_limit, dimension ceilings apply independently" do
+    provider_id = 110
+    previous = Application.get_env(:streamix, :account_connection_limit)
+    Application.delete_env(:streamix, :account_connection_limit)
+    on_exit(fn -> restore_env(:account_connection_limit, previous) end)
+
+    ProviderRuntime.put_capabilities(provider_id, capabilities(max_connections: 2))
+
+    leases = acquire_leases(provider_id, :vod, 4)
+    assert {:error, :capacity_exhausted} = ProviderRuntime.acquire(provider_id, :vod)
+
+    assert %{capacity: %{account_limit: nil}} = ProviderRuntime.snapshot(provider_id)
+
+    Enum.each(leases, &ProviderRuntime.release/1)
+  end
+
+  defp restore_env(key, nil), do: Application.delete_env(:streamix, key)
+  defp restore_env(key, value), do: Application.put_env(:streamix, key, value)
+
   defp capabilities(overrides) do
     struct!(ProviderCapabilities, [authenticated?: true, active?: true] ++ overrides)
   end

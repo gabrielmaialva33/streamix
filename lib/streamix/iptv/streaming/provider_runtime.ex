@@ -256,22 +256,35 @@ defmodule Streamix.Iptv.Streaming.ProviderRuntime do
 
   defp capacity(provider, leases, traffic_class) do
     capabilities = provider.capabilities
-    reported_max_connections = if capabilities, do: capabilities.max_connections, else: 1
-    max_connections = connection_ceiling(reported_max_connections, traffic_class)
+    reported_max = if capabilities, do: capabilities.max_connections, else: 1
+    ceiling = dimension_ceiling(reported_max, traffic_class)
+    account_limit = account_connection_limit()
+
+    effective =
+      if account_limit, do: min(ceiling, account_limit), else: ceiling
+
     observed = if capabilities, do: capabilities.active_connections, else: 0
     external = provider.external_connections
     used = external + leases
 
     %{
-      max_connections: max_connections,
+      max_connections: effective,
+      account_limit: account_limit,
       observed_active_connections: observed,
       external_active_connections: external,
       leased_connections: leases,
-      available: max(max_connections - used, 0)
+      available: max(effective - used, 0)
     }
   end
 
-  defp connection_ceiling(_reported_max_connections, :vod) do
+  defp account_connection_limit do
+    case Application.get_env(:streamix, :account_connection_limit) do
+      limit when is_integer(limit) and limit > 0 -> limit
+      _ -> nil
+    end
+  end
+
+  defp dimension_ceiling(_reported_max, :vod) do
     Application.get_env(
       :streamix,
       :vod_connection_ceiling,
@@ -279,15 +292,10 @@ defmodule Streamix.Iptv.Streaming.ProviderRuntime do
     )
   end
 
-  # Xtream accounts routinely under-report `max_connections` — an account that
-  # advertises 1 often serves several streams without complaint. Honour the
-  # reported value by default (it is the only signal we have), but let an
-  # operator who knows better raise it instead of being throttled by a number
-  # the provider made up.
-  defp connection_ceiling(reported_max_connections, :live) do
+  defp dimension_ceiling(reported_max, :live) do
     case Application.get_env(:streamix, :live_connection_ceiling) do
       ceiling when is_integer(ceiling) and ceiling > 0 -> ceiling
-      _ -> reported_max_connections
+      _ -> reported_max
     end
   end
 
