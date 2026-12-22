@@ -3,8 +3,8 @@ defmodule StreamixWeb.PlayerLiveProbeTest do
   A provider that probes each item can take as long as its slowest source to
   name a URL. These tests pin that the player page never waits for it inside
   mount — the LiveView client abandons a join after ten seconds, which is how
-  the first try of a title used to show nothing — and that a probe which finds
-  nothing usable moves to another provider before the player even exists.
+  the first try of a title used to show nothing. Probe failures and slow
+  responses never select another provider: source changes are manual only.
   """
   use StreamixWeb.ConnCase, async: false
 
@@ -81,7 +81,7 @@ defmodule StreamixWeb.PlayerLiveProbeTest do
     assert stream_url =~ "/api/stream/vod/direct.mp4?token="
   end
 
-  test "a probe that finds nothing usable moves to another provider before playing", %{
+  test "a probe that finds nothing usable keeps the selected provider", %{
     conn: conn,
     user: user
   } do
@@ -104,7 +104,7 @@ defmodule StreamixWeb.PlayerLiveProbeTest do
         stream_id: 9_201
       })
 
-    other =
+    _other =
       movie_fixture(plain, %{
         name: "Filme com redundância",
         title: "Filme com redundância",
@@ -125,24 +125,24 @@ defmodule StreamixWeb.PlayerLiveProbeTest do
 
     assert document
            |> LazyHTML.query("#video-player-container")
-           |> LazyHTML.attribute("data-content-id") == [to_string(other.id)]
+           |> LazyHTML.attribute("data-content-id") == [to_string(gone.id)]
   end
 
-  test "a failure already cached moves to another provider too", %{conn: conn, user: user} do
+  test "a failure already cached keeps the same provider too", %{conn: conn, user: user} do
     probing = probing_provider(user, "MegaEmbed")
 
     plain =
       provider_fixture(user, %{name: "Fonte B", visibility: "private", provider_type: "xtream"})
 
     gone = movie_fixture(probing, %{title: "Em cache", year: 2023, tmdb_id: "551100"})
-    other = movie_fixture(plain, %{title: "Em cache", year: 2023, tmdb_id: "551100"})
+    _other = movie_fixture(plain, %{title: "Em cache", year: 2023, tmdb_id: "551100"})
     Req.Test.stub(__MODULE__, &Plug.Conn.send_resp(&1, 404, "No playable stream found."))
 
     # The first visit probes and caches the failure.
     {:ok, first, _html} = live(conn, ~p"/watch/movie/#{gone.id}")
     render_async(first, 2_000)
 
-    # The second finds it cached and must not hand out the token proxy URL.
+    # The second finds it cached and still keeps the manually selected source.
     {:ok, view, html} = live(conn, ~p"/watch/movie/#{gone.id}")
     assert html =~ ~s(id="player-startup-screen")
     render_async(view, 2_000)
@@ -151,7 +151,7 @@ defmodule StreamixWeb.PlayerLiveProbeTest do
            |> render()
            |> LazyHTML.from_fragment()
            |> LazyHTML.query("#video-player-container")
-           |> LazyHTML.attribute("data-content-id") == [to_string(other.id)]
+           |> LazyHTML.attribute("data-content-id") == [to_string(gone.id)]
   end
 
   describe "a probe slower than the budget" do
@@ -166,31 +166,30 @@ defmodule StreamixWeb.PlayerLiveProbeTest do
       end)
     end
 
-    test "is not waited for when another provider has the title", %{conn: conn, user: user} do
+    test "waits for the selected provider even when another copy exists", %{
+      conn: conn,
+      user: user
+    } do
       probing = probing_provider(user, "MegaEmbed")
 
       plain =
         provider_fixture(user, %{name: "Fonte B", visibility: "private", provider_type: "xtream"})
 
       slow = movie_fixture(probing, %{title: "Lento", year: 2024, tmdb_id: "661100"})
-      other = movie_fixture(plain, %{title: "Lento", year: 2024, tmdb_id: "661100"})
+      _other = movie_fixture(plain, %{title: "Lento", year: 2024, tmdb_id: "661100"})
 
-      # A source that holds the request until the test lets go of it.
       hold_panel_requests()
 
       {:ok, view, _html} = live(conn, ~p"/watch/movie/#{slow.id}")
       assert_receive {:panel_request_held, held}, 1_000
-
-      # The alternative is chosen while the probe is still waiting upstream.
-      render_async(view, 1_000)
-
-      assert view
-             |> render()
-             |> LazyHTML.from_fragment()
-             |> LazyHTML.query("#video-player-container")
-             |> LazyHTML.attribute("data-content-id") == [to_string(other.id)]
+      assert render(view) =~ ~s(id="player-startup-screen")
 
       send(held, :release)
+      document = render_until_stream(view)
+
+      assert document
+             |> LazyHTML.query("#video-player-container")
+             |> LazyHTML.attribute("data-content-id") == [to_string(slow.id)]
     end
 
     test "is waited for when it is the only way to play the title", %{conn: conn, user: user} do
@@ -198,47 +197,20 @@ defmodule StreamixWeb.PlayerLiveProbeTest do
       only = movie_fixture(probing, %{container_extension: "mp4", stream_id: 9_301})
 
       hold_panel_requests()
-      test = self()
-      handler = "probe-slow-#{System.unique_integer([:positive])}"
-
-      :telemetry.attach(
-        handler,
-        [:streamix, :player, :source_failover],
-        fn _event, _measurements, metadata, _config -> send(test, {:failover, metadata}) end,
-        nil
-      )
-
-      on_exit(fn -> :telemetry.detach(handler) end)
 
       {:ok, view, _html} = live(conn, ~p"/watch/movie/#{only.id}")
       assert_receive {:panel_request_held, held}, 1_000
-
-      # The budget runs out with nothing to fall back on: still the startup
-      # screen, now waiting for the probe itself. That wait is held until
-      # :release, so render_async here would race it; the telemetry event
-      # marks the hand-over instead.
-      only_id = only.id
-
-      assert_receive {:failover,
-                      %{status: :unavailable, reason: :probe_slow, from_content_id: ^only_id}},
-                     2_000
-
       assert render(view) =~ ~s(id="player-startup-screen")
 
       send(held, :release)
-
-      document =
-        Enum.reduce_while(1..20, nil, fn _attempt, _acc ->
-          render_async(view, 2_000)
-          document = view |> render() |> LazyHTML.from_fragment()
-
-          if stream_urls(document) == [],
-            do: {:cont, document},
-            else: {:halt, document}
-        end)
+      document = render_until_stream(view)
 
       assert [stream_url] = stream_urls(document)
       assert stream_url =~ "/api/stream/vod/direct.mp4?token="
+
+      assert document
+             |> LazyHTML.query("#video-player-container")
+             |> LazyHTML.attribute("data-content-id") == [to_string(only.id)]
     end
   end
 
@@ -251,6 +223,17 @@ defmodule StreamixWeb.PlayerLiveProbeTest do
 
     refute html =~ ~s(id="player-startup-screen")
     assert html =~ ~s(id="video-player-container")
+  end
+
+  defp render_until_stream(view) do
+    Enum.reduce_while(1..20, nil, fn _attempt, _acc ->
+      render_async(view, 2_000)
+      document = view |> render() |> LazyHTML.from_fragment()
+
+      if stream_urls(document) == [],
+        do: {:cont, document},
+        else: {:halt, document}
+    end)
   end
 
   # Holds the panel hop of every probe until the test sends `:release`; the

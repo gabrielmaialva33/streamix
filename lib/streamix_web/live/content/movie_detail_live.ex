@@ -150,7 +150,7 @@ defmodule StreamixWeb.Content.MovieDetailLive do
           |> assign(selected_movie: selected_movie)
           |> assign(movie_watch_paths: movie_watch_paths)
           |> assign(selected_watch_path: Map.fetch!(movie_watch_paths, selected_movie.id))
-          |> assign(source_options: source_options(movie_variants, user))
+          |> assign(source_options: source_options(movie_variants, user, movie))
           |> assign(selected_gallery_image: nil)
           |> start_detail_tasks(movie)
 
@@ -211,6 +211,15 @@ defmodule StreamixWeb.Content.MovieDetailLive do
   def handle_params(_params, _uri, socket), do: {:noreply, socket}
 
   @impl true
+  def handle_event("select_source", %{"id" => "embed:" <> _ = reference}, socket) do
+    watch_path =
+      (~p"/watch/movie/#{socket.assigns.selected_movie.id}" <>
+         "?" <> URI.encode_query(%{"source" => reference}))
+      |> ReturnPath.append(socket.assigns.return_to)
+
+    {:noreply, redirect(socket, to: watch_path)}
+  end
+
   def handle_event("select_source", %{"id" => id}, socket) do
     {:noreply, push_patch(socket, to: with_source(socket.assigns.current_path, id))}
   end
@@ -513,22 +522,40 @@ defmodule StreamixWeb.Content.MovieDetailLive do
 
   # Same presentation as the series and episode pages: only what tells the
   # copies apart.
-  defp source_options(variants, user) do
+  defp source_options(variants, user, movie) do
     statuses = Providers.provider_health_statuses(Enum.map(variants, & &1.provider))
 
-    variants
-    |> Enum.with_index()
-    |> Enum.map(fn {variant, index} ->
-      %{
-        id: variant.id,
-        label: provider_name(variant),
-        badges: SourceBadges.badges(variant),
-        note: nil,
-        recommended: index == 0,
-        unstable: Map.get(statuses, variant.provider_id) == :degraded,
-        locked: not Detail.premium_access?(user, variant.provider)
-      }
-    end)
+    catalog_options =
+      variants
+      |> Enum.with_index()
+      |> Enum.map(fn {variant, index} ->
+        %{
+          id: variant.id,
+          label: provider_name(variant),
+          badges: SourceBadges.badges(variant),
+          note: nil,
+          recommended: index == 0,
+          unstable: Map.get(statuses, variant.provider_id) == :degraded,
+          locked: not Detail.premium_access?(user, variant.provider)
+        }
+      end)
+
+    embed_options =
+      "movie"
+      |> PlayerHelpers.embed_sources(movie)
+      |> Enum.map(fn source ->
+        %{
+          id: source.reference,
+          label: source.provider.name,
+          badges: [],
+          note: "Player externo por TMDB/IMDb",
+          recommended: false,
+          unstable: false,
+          locked: not Detail.premium_access?(user, source.provider)
+        }
+      end)
+
+    catalog_options ++ embed_options
   end
 
   defp provider_name(%{provider: %{name: name}}) when is_binary(name) and name != "", do: name

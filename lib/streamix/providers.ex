@@ -10,6 +10,7 @@ defmodule Streamix.Providers do
   alias Streamix.Iptv.{
     AnimezeyProvider,
     EmbedplayProvider,
+    EmbedProvider,
     GlobalProvider,
     Provider,
     ProviderHealth,
@@ -106,6 +107,10 @@ defmodule Streamix.Providers do
   defdelegate sync_provider_section(provider, section), to: Sync, as: :sync_section
 
   # Synthetic providers
+
+  defdelegate embed_providers_enabled?(), to: EmbedProvider, as: :enabled?
+  defdelegate ensure_embed_providers(), to: EmbedProvider, as: :ensure_exists
+  defdelegate list_embed_providers(), to: EmbedProvider, as: :list
 
   defdelegate ensure_embedplay_provider(), to: EmbedplayProvider, as: :ensure_exists
   defdelegate get_embedplay_provider(), to: EmbedplayProvider, as: :get

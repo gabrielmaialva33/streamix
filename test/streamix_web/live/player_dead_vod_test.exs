@@ -6,21 +6,19 @@ defmodule StreamixWeb.PlayerDeadVodTest do
 
   setup :register_and_log_in_user
 
-  test "a dead movie starts on an authorized equivalent provider without loading the dead URL", %{
+  test "a dead movie does not switch to an equivalent provider automatically", %{
     conn: conn,
     user: user
   } do
     first = provider_fixture(user)
     second = provider_fixture(user)
     dead = movie_fixture(first, %{tmdb_id: "50100"}) |> mark_dead()
-    alive = movie_fixture(second, %{tmdb_id: "50100"})
-    {:ok, view, html} = live(conn, ~p"/watch/movie/#{dead.id}")
-    assert has_element?(view, "#video-player-container[data-content-id='#{alive.id}']")
+    _alive = movie_fixture(second, %{tmdb_id: "50100"})
 
-    assert html
-           |> LazyHTML.from_document()
-           |> LazyHTML.query("#video-player-container")
-           |> LazyHTML.attribute("data-content-id") == [to_string(alive.id)]
+    assert {:error, {:redirect, %{to: "/", flash: %{"error" => message}}}} =
+             live(conn, ~p"/watch/movie/#{dead.id}")
+
+    assert message =~ "indisponível"
   end
 
   test "a dead movie without an accessible alternate immediately returns a friendly error", %{
@@ -39,7 +37,7 @@ defmodule StreamixWeb.PlayerDeadVodTest do
     assert message =~ "indisponível"
   end
 
-  test "a dead episode switches to the same season and episode of another provider", %{
+  test "a dead episode does not switch to the same episode of another provider", %{
     conn: conn,
     user: user
   } do
@@ -48,9 +46,12 @@ defmodule StreamixWeb.PlayerDeadVodTest do
     series_a = series_content_fixture(first, %{tmdb_id: "50102"})
     series_b = series_content_fixture(second, %{tmdb_id: "50102"})
     dead = episode(series_a, first) |> mark_dead()
-    alive = episode(series_b, second)
-    {:ok, view, _html} = live(conn, ~p"/watch/episode/#{dead.id}")
-    assert has_element?(view, "#video-player-container[data-content-id='#{alive.id}']")
+    _alive = episode(series_b, second)
+
+    assert {:error, {:redirect, %{to: "/", flash: %{"error" => message}}}} =
+             live(conn, ~p"/watch/episode/#{dead.id}")
+
+    assert message =~ "indisponível"
   end
 
   test "a channel that answered 404 shows it is off the air instead of retrying", %{

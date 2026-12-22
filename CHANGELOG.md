@@ -9,6 +9,10 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ### Added
 
+- BingeAPI and Viduki are manually selectable iframe sources for movies and episodes with TMDB/IMDb ids, with validated
+  postMessage progress and a CSP restricted to their public origins. Source changes are manual only: media/probe errors
+  no longer trigger automatic provider failover, including in Watch Party. See `docs/embed-iframe-playback.md`.
+
 - Animezey (`animezey.download`) is a first-class provider: its Turnstile session is injected by the operator,
   the pre-matched media catalog syncs sequentially with resumable Oban cursors and request budgets, and playback
   resolves short-lived download tickets on demand. Expired sessions mark the provider degraded until renewed.

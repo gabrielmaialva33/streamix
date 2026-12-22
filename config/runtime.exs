@@ -348,6 +348,31 @@ else
   config :streamix, :torrent_provider, enabled: false
 end
 
+# Public iframe embeds are ordered fallback sources. They never inherit
+# activation in tests, and their URLs contain no provider credentials.
+config :streamix, :embed_providers,
+  enabled:
+    config_env() != :test and
+      RuntimeConfig.boolean!("EMBED_ENABLED", get_env.("EMBED_ENABLED"), true),
+  providers: [
+    %{
+      slug: "bingeapi",
+      name: "BingeAPI",
+      url: "https://bingeapi.st",
+      origin: "https://bingeapi.st",
+      movie_template: "https://bingeapi.st/embed/movie/{id}",
+      episode_template: "https://bingeapi.st/embed/tv/{id}/{season}/{episode}"
+    },
+    %{
+      slug: "viduki",
+      name: "Viduki",
+      url: "https://www.viduki.net",
+      origin: "https://www.viduki.net",
+      movie_template: "https://www.viduki.net/1/movie/{id}",
+      episode_template: "https://www.viduki.net/1/tv/{id}/{season}/{episode}"
+    }
+  ]
+
 # Embedplay is opt-in and never inherits activation in the test environment.
 config :streamix, :embedplay,
   enabled:

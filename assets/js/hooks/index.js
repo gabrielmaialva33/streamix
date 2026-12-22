@@ -21,6 +21,7 @@ const loadWatchPartyHooks = memoizeImport(() => import("./watch_party_hooks.js")
 const ContentCard = createLazyHook("ContentCard", () => import("./content_card.js"), {
   shouldLoad: canHover,
 });
+const EmbedPlayer = createLazyHook("EmbedPlayer", namedHook(loadPlaybackHooks, "EmbedPlayer"));
 const EpgRefresh = createLazyHook("EpgRefresh", namedHook(loadCatalogHooks, "EpgRefresh"));
 const InfiniteScroll = createLazyHook(
   "InfiniteScroll",
@@ -46,6 +47,7 @@ const WatchPartySync = createLazyHook(
 export default {
   BrowseScrollRestoration,
   ClientTelemetry,
+  EmbedPlayer,
   TorrentSwarmGate,
   VideoPlayer,
   ProgressBar,

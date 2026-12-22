@@ -98,7 +98,7 @@ defmodule StreamixWeb.WatchPartyLive.ShowTest do
     assert opened =~ "mensagem enquanto fechado"
   end
 
-  test "host failover changes the authoritative room source without leaving the player", %{
+  test "host playback errors never change the authoritative room source", %{
     conn: conn,
     room: room,
     movie: movie,
@@ -112,7 +112,7 @@ defmodule StreamixWeb.WatchPartyLive.ShowTest do
         is_active: true
       })
 
-    fallback_movie =
+    _fallback_movie =
       movie_fixture(fallback_provider, %{
         name: "#{movie.title} 1080p",
         title: "#{movie.title} 1080p",
@@ -122,7 +122,7 @@ defmodule StreamixWeb.WatchPartyLive.ShowTest do
       })
 
     {:ok, view, html} = live(conn, ~p"/party/#{room.invite_code}/watch")
-    assert html =~ ~s(data-source-failover-enabled="true")
+    assert html =~ ~s(data-source-failover-enabled="false")
 
     render_hook(view, "request_source_failover", %{
       "content_id" => movie.id,
@@ -131,34 +131,16 @@ defmodule StreamixWeb.WatchPartyLive.ShowTest do
       "request_id" => "party-failover-1"
     })
 
-    assert_push_event(view, "source_failover", payload)
-    assert payload.content_id == fallback_movie.id
-    assert payload.provider_id == fallback_provider.id
-    assert payload.request_id == "party-failover-1"
-    assert payload.resume_time == 118.25
-    assert payload.stream_url =~ "/api/stream/proxy?token="
+    assert_push_event(view, "source_failover_unavailable", %{
+      message: "A troca automática de fonte está desativada.",
+      request_id: "party-failover-1"
+    })
 
-    assert {:ok, %{state: :paused, position: position}, _host_id} =
-             RoomServer.get_state(room.id)
-
-    assert_in_delta position, 118.25, 0.001
+    refute_push_event(view, "source_failover", _payload)
 
     persisted = Repo.get!(Room, room.id)
     assert persisted.source_type == "movie"
-    assert persisted.source_id == fallback_movie.id
-    assert_in_delta persisted.playback_position, 118.25, 0.001
-
-    render_hook(view, "request_source_failover", %{
-      "content_id" => fallback_movie.id,
-      "position" => 120.0,
-      "reason" => "fallback failed",
-      "request_id" => "party-failover-2"
-    })
-
-    assert_push_event(view, "source_failover_unavailable", %{
-      message: "Nenhuma outra fonte está disponível agora.",
-      request_id: "party-failover-2"
-    })
+    assert persisted.source_id == movie.id
   end
 
   test "stable sync state stays out of the video and only exceptional states are shown", %{

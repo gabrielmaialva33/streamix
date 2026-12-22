@@ -9,6 +9,7 @@ defmodule StreamixWeb.PlayerComponents do
   import StreamixWeb.CoreComponents
   import StreamixWeb.PlayerComponents.Controls
 
+  alias StreamixWeb.Catalog.EmbedUrls
   alias StreamixWeb.Helpers.ImageProxy
   alias StreamixWeb.PlayerComponents.Metadata
 
@@ -30,6 +31,7 @@ defmodule StreamixWeb.PlayerComponents do
   attr :on_close, :string, default: nil
   attr :show_controls, :boolean, default: true
   attr :provider_type, :string, default: nil
+  attr :provider_name, :string, default: "Player externo"
   # Lets the player remember which engine a provider's files need (AC3 audio
   # in MP4 means AVPlayer), so the next title of that provider starts on it.
   attr :provider_id, :integer, default: nil
@@ -44,6 +46,11 @@ defmodule StreamixWeb.PlayerComponents do
   attr :party_mode, :boolean, default: false
   attr :party_role, :atom, default: :none, values: [:none, :host, :viewer]
   attr :source_failover_enabled, :boolean, default: false
+
+  def video_player(%{provider_type: provider_type} = assigns)
+      when provider_type in [:embed, "embed"] do
+    embed_player(assigns)
+  end
 
   def video_player(assigns) do
     # Use external nginx proxy for HTTP streams (except GIndex which plays directly)
@@ -592,6 +599,88 @@ defmodule StreamixWeb.PlayerComponents do
               style="width: 100%"
             />
           </div>
+        </div>
+      </div>
+    </div>
+    """
+  end
+
+  attr :content, :map, required: true
+  attr :content_type, :atom, required: true, values: [:movie, :episode]
+  attr :stream_url, :string, required: true
+  attr :provider_name, :string, default: "Player externo"
+  attr :provider_id, :integer, default: nil
+  attr :on_close, :string, default: nil
+  attr :start_at, :integer, default: nil
+
+  def embed_player(assigns) do
+    content_type = Atom.to_string(assigns.content_type)
+
+    external_id =
+      case EmbedUrls.external_id(content_type, assigns.content) do
+        {:ok, external_id} -> external_id
+        {:error, :missing_external_id} -> nil
+      end
+
+    {season, episode} =
+      case EmbedUrls.season_and_episode(assigns.content) do
+        {:ok, season, episode} -> {season, episode}
+        {:error, :invalid_episode} -> {nil, nil}
+      end
+
+    assigns =
+      assigns
+      |> assign(:external_id, external_id)
+      |> assign(:season, season)
+      |> assign(:episode, episode)
+      |> assign(:embed_origin, EmbedUrls.origin(assigns.stream_url))
+      |> assign(:media_title, Metadata.title(assigns.content, assigns.content_type))
+
+    ~H"""
+    <div
+      id="embed-player-container"
+      class="relative h-full w-full bg-black"
+      phx-hook="EmbedPlayer"
+      phx-update="ignore"
+      data-content-id={@content.id}
+      data-content-type={@content_type}
+      data-external-id={@external_id}
+      data-season={@season}
+      data-episode={@episode}
+      data-embed-origin={@embed_origin}
+      data-provider-id={@provider_id}
+      data-start-at={@start_at}
+    >
+      <iframe
+        id="embed-player-frame"
+        phx-update="ignore"
+        src={@stream_url}
+        title={"#{@provider_name} — #{@media_title}"}
+        class="absolute inset-0 h-full w-full border-0"
+        allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
+        allowfullscreen
+      />
+      <button
+        :if={@on_close}
+        id="embed-player-close-btn"
+        type="button"
+        phx-click={@on_close}
+        aria-label="Voltar"
+        class="player-safe-corner absolute z-40 flex size-12 items-center justify-center rounded-full bg-black/50 text-white transition hover:bg-black/75 sm:size-11"
+      >
+        <.icon name="hero-arrow-left" class="size-7" aria-hidden="true" />
+      </button>
+      <div
+        id="embed-error-container"
+        class="absolute inset-0 z-30 hidden items-center justify-center bg-black/85 px-6"
+        role="alert"
+      >
+        <div class="flex max-w-md flex-col items-center gap-3 text-center">
+          <.icon name="hero-exclamation-triangle" class="size-14 text-error" />
+          <p data-embed-error-message class="text-lg font-medium text-white">
+            Não conseguimos carregar o vídeo
+          </p>
+          <p data-embed-error-hint class="text-sm text-white/65"></p>
         </div>
       </div>
     </div>

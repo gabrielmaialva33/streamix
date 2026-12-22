@@ -73,6 +73,9 @@ defmodule Streamix.Workers.SyncProviderWorker do
           {:error, _reason} = error -> error
         end
 
+      %{provider_type: :embed} ->
+        :ok
+
       provider ->
         run_xtream_sync(iptv, provider, series_details)
     end

@@ -87,7 +87,7 @@ defmodule StreamixWeb.WatchPartyLive.Show do
         last_beacon_at: nil,
         last_beacon_buffering: false,
         last_buffering_transition_at: nil,
-        source_failover_enabled: is_host and automatic_failover_supported?(source_type, provider),
+        source_failover_enabled: false,
         source_failover_attempted_ids: MapSet.new([content.id]),
         source_failover_count: 0,
         pending_source_failover: nil
@@ -803,9 +803,8 @@ defmodule StreamixWeb.WatchPartyLive.Show do
        "source_failover_unavailable",
        PlayerSourceFailover.with_request_id(
          %{
-           message: "Nenhuma outra fonte está disponível agora.",
-           hint:
-             "Tente novamente em alguns instantes ou encerre a sala para escolher outra versão."
+           message: "A troca automática de fonte está desativada.",
+           hint: "Encerre a sala para escolher outra fonte manualmente nos detalhes."
          },
          request_id
        )

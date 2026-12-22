@@ -137,6 +137,24 @@ defmodule StreamixWeb.Content.EpisodeDetailLive do
     {:noreply, redirect(socket, to: ~p"/watch/episode/#{socket.assigns.episode.id}")}
   end
 
+  def handle_event("select_source", %{"id" => "embed:" <> _ = source_id}, socket) do
+    selected =
+      Enum.find(socket.assigns.episode_sources, fn source ->
+        source.episode_id == source_id
+      end)
+
+    if selected do
+      watch_path =
+        (~p"/watch/episode/#{selected.content_id}" <>
+           "?" <> URI.encode_query(%{"source" => selected.reference}))
+        |> ReturnPath.append(socket.assigns.return_to)
+
+      {:noreply, redirect(socket, to: watch_path)}
+    else
+      {:noreply, socket}
+    end
+  end
+
   def handle_event("select_source", %{"id" => raw_id}, socket) do
     with {:ok, target_id} <- parse_positive_integer(raw_id),
          %{episode_id: episode_id, series_id: series_id} <-
@@ -415,8 +433,10 @@ defmodule StreamixWeb.Content.EpisodeDetailLive do
       |> PlayerHelpers.failover_sources(episode, user_id)
       |> Enum.uniq_by(& &1.provider_id)
 
+    picker_candidates = candidates ++ PlayerHelpers.embed_sources("episode", episode)
+
     providers =
-      candidates
+      picker_candidates
       |> Enum.map(& &1.provider)
       |> Enum.reject(&is_nil/1)
       |> Enum.uniq_by(& &1.id)
@@ -424,9 +444,11 @@ defmodule StreamixWeb.Content.EpisodeDetailLive do
     statuses = Providers.provider_health_statuses(providers)
 
     episode_sources =
-      Enum.map(candidates, fn candidate ->
+      Enum.map(picker_candidates, fn candidate ->
         %{
           episode_id: candidate.id,
+          content_id: candidate.content_id,
+          reference: Map.get(candidate, :reference),
           series_id: Map.get(series_by_episode_id, candidate.id, series.id),
           provider: candidate.provider,
           content: candidate.content
@@ -434,7 +456,7 @@ defmodule StreamixWeb.Content.EpisodeDetailLive do
       end)
 
     options =
-      candidates
+      picker_candidates
       |> Enum.with_index()
       |> Enum.map(fn {candidate, index} ->
         provider = candidate.provider
@@ -444,7 +466,7 @@ defmodule StreamixWeb.Content.EpisodeDetailLive do
           id: candidate.id,
           label: provider_name(provider, provider_id),
           badges: SourceBadges.badges(candidate.content),
-          note: nil,
+          note: Map.get(candidate, :reference) && "Player externo por TMDB/IMDb",
           recommended: index == 0,
           unstable: Map.get(statuses, provider_id) == :degraded,
           locked: not Detail.premium_access?(user, provider)

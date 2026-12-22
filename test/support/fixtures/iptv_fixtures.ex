@@ -52,7 +52,8 @@ defmodule Streamix.IptvFixtures do
         Map.has_key?(attrs, field) or Map.has_key?(attrs, Atom.to_string(field))
       end)
 
-    is_system == true or provider_type in [:animezey, :torrent, "animezey", "torrent"] or
+    is_system == true or
+      provider_type in [:animezey, :torrent, :embed, "animezey", "torrent", "embed"] or
       visibility in [:global, "global"] or runtime_state?
   end
 

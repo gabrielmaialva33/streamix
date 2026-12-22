@@ -451,4 +451,61 @@ defmodule StreamixWeb.PlayerComponentsTest do
              "data-container"
            ) == []
   end
+
+  test "embed provider renders a public iframe instead of the native video player" do
+    document =
+      render_component(&PlayerComponents.video_player/1,
+        content: %{id: 42, title: "Filme embed", tmdb_id: "550"},
+        content_type: :movie,
+        stream_url: "https://bingeapi.st/embed/movie/550",
+        provider_type: :embed,
+        provider_name: "BingeAPI",
+        provider_id: 9,
+        on_close: "close_player",
+        start_at: 31
+      )
+      |> Floki.parse_fragment!()
+
+    assert [{"iframe", attributes, _children}] = Floki.find(document, "#embed-player-frame")
+    assert {"src", "https://bingeapi.st/embed/movie/550"} in attributes
+    assert {"allow", "autoplay; fullscreen; picture-in-picture; encrypted-media"} in attributes
+    assert {"allowfullscreen", "allowfullscreen"} in attributes
+    refute List.keymember?(attributes, "sandbox", 0)
+
+    assert Floki.attribute(document, "#embed-player-container", "phx-hook") == ["EmbedPlayer"]
+
+    assert Floki.attribute(document, "#embed-player-container", "data-embed-origin") == [
+             "https://bingeapi.st"
+           ]
+
+    assert Floki.attribute(document, "#embed-player-container", "data-start-at") == ["31"]
+    assert Floki.find(document, "#video-element") == []
+    assert Floki.find(document, "#video-player-container") == []
+    assert Floki.find(document, "#source-failover-status") == []
+  end
+
+  test "embed episode exposes the series id and episode coordinates to the hook" do
+    document =
+      render_component(&PlayerComponents.video_player/1,
+        content: %{
+          id: 43,
+          title: "Episódio embed",
+          episode_num: 3,
+          season: %{season_number: 2, series: %{tmdb_id: "1399"}}
+        },
+        content_type: :episode,
+        stream_url: "https://www.viduki.net/1/tv/1399/2/3",
+        provider_type: :embed,
+        provider_name: "Viduki"
+      )
+      |> Floki.parse_fragment!()
+
+    assert Floki.attribute(document, "#embed-player-container", "data-external-id") == ["1399"]
+    assert Floki.attribute(document, "#embed-player-container", "data-season") == ["2"]
+    assert Floki.attribute(document, "#embed-player-container", "data-episode") == ["3"]
+
+    assert Floki.attribute(document, "#embed-player-container", "data-embed-origin") == [
+             "https://www.viduki.net"
+           ]
+  end
 end
