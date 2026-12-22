@@ -12,10 +12,10 @@ defmodule Streamix.Iptv.Access do
   This module eliminates duplication across channels, movies, series, and episodes.
 
   Listing builders (`visible_to_user/2`, `public_providers/1`) only return
-  content from providers that are `browsable/2`. Single-item lookups
-  (`playable/3`, `public_only/2`) deliberately check the operator switch only,
-  so a title from a degraded provider still resolves and its playback can fail
-  with an explicit error instead of a not-found.
+  content from providers that are `browsable/2`. A degraded provider's catalog
+  stays browsable so users see the existing titles and get explicit playback
+  errors instead of the catalog vanishing. Single-item lookups (`playable/3`,
+  `public_only/2`) check the operator switch only.
   """
 
   import Ecto.Query, warn: false
@@ -144,16 +144,12 @@ defmodule Streamix.Iptv.Access do
   Restricts `query` to providers whose catalog may be offered for browsing.
 
   This is the single definition of "listable provider" for catalog queries.
-  Two independent switches decide it:
-
-    * `is_active` — the operator's switch. Nothing automatic ever writes it.
-    * `health_status` — set to `:degraded` automatically while playback through
-      the provider is systematically failing, and cleared by a successful probe
-      (see `Streamix.Embedplay.Health`).
-
-  Keeping them apart is what lets recovery be automatic without ever
-  re-enabling a provider an operator disabled on purpose. `binding` names the
-  provider binding in `query`.
+  Only the operator switch `is_active` gates browsing — a provider disabled
+  by an operator stays hidden, but automated health changes (`:degraded`) do
+  not remove content from listings. Degraded providers are still browsable so
+  their catalog remains visible; playback attempts fail with an explicit
+  `:provider_degraded` error at the stream-token resolver level instead of
+  the titles silently vanishing.
 
   ## Example
 
@@ -168,6 +164,6 @@ defmodule Streamix.Iptv.Access do
   def browsable(query, binding) when is_atom(binding) do
     query
     |> VodAvailability.exclude_dead()
-    |> where([{^binding, p}], p.is_active == true and p.health_status == :healthy)
+    |> where([{^binding, p}], p.is_active == true)
   end
 end

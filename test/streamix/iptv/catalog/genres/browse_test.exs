@@ -101,15 +101,16 @@ defmodule Streamix.Iptv.Genres.BrowseTest do
       link(@kind, adult, ctx.ids["acao"])
       adult_category(@kind, ctx.global, adult)
 
-      assert length(listing(@kind, ctx.user.id, genre: "acao")) == 3
-      assert length(listing(@kind, ctx.user.id, genre: "acao", show_adult: true)) == 4
-      assert [%{slug: "acao", count: 3}] = Catalog.list_visible_genres(@kind, ctx.user.id)
+      # Degraded provider's items stay browsable (only is_active gates browsing)
+      assert length(listing(@kind, ctx.user.id, genre: "acao")) == 4
+      assert length(listing(@kind, ctx.user.id, genre: "acao", show_adult: true)) == 5
+      assert [%{slug: "acao", count: 4}] = Catalog.list_visible_genres(@kind, ctx.user.id)
 
-      assert [%{slug: "acao", count: 4}] =
+      assert [%{slug: "acao", count: 5}] =
                Catalog.list_visible_genres(@kind, ctx.user.id, show_adult: true)
 
-      assert [%{slug: "acao", count: 2}] = Catalog.list_visible_genres(@kind, nil)
-      assert [%{slug: "acao", count: 3}] = Catalog.list_visible_genres(@kind, ctx.other.id)
+      assert [%{slug: "acao", count: 3}] = Catalog.list_visible_genres(@kind, nil)
+      assert [%{slug: "acao", count: 4}] = Catalog.list_visible_genres(@kind, ctx.other.id)
     end
 
     test "#{kind}: vocabulary order, distinct titles by TMDB id or name, canonical genres only",

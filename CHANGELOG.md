@@ -21,6 +21,12 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
   Finch pool, so a datacenter VPS can reach the upstream, which rejects datacenter ASNs even with a valid session.
   Prefer IP-whitelist auth at the proxy; userinfo in the URL becomes `Proxy-Authorization`.
 
+### Changed
+
+- A degraded provider's catalog stays browsable: its ~16k titles remain visible in listings, search, shelves and
+  the provider directory instead of silently vanishing. Playback attempts fail with an explicit `:provider_degraded`
+  error at the stream-token resolver level. Only the operator switch (`is_active`) gates catalog visibility now.
+
 - `/stations` reads like a TV guide: a numbered channel list beside a featured station (its picture undimmed, the
   title or series and episode large, a bar between start and end times in Brasília time, what follows, "Assistir ao
   vivo"). On a wide screen picking a channel previews it in the feature; on a phone a row tunes straight in. Below,

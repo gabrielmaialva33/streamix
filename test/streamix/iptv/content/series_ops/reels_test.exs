@@ -54,16 +54,17 @@ defmodule Streamix.Iptv.Content.SeriesOps.ReelsTest do
       public_reel = reel!(public, [category!(public, "[Reels] Lançamentos")])
       _private_reel = reel!(private, [category!(private, "[Reels] Lançamentos")])
       _inactive_reel = reel!(inactive, [category!(inactive, "[Reels] Lançamentos")])
-      _degraded_reel = reel!(degraded, [category!(degraded, "[Reels] Lançamentos")])
+      degraded_reel = reel!(degraded, [category!(degraded, "[Reels] Lançamentos")])
 
       inactive |> Ecto.Changeset.change(is_active: false) |> Repo.update!()
       degraded |> Ecto.Changeset.change(health_status: :degraded) |> Repo.update!()
 
+      # Degraded provider's reels stay browsable (only is_active gates browsing)
       assert MapSet.new(ids(Catalog.list_visible_reel_series(user.id))) ==
-               MapSet.new([global_reel.id, own_reel.id, public_reel.id])
+               MapSet.new([global_reel.id, own_reel.id, public_reel.id, degraded_reel.id])
 
       assert Catalog.list_visible_reel_categories(user.id) == [
-               %{name: "Lançamentos", count: 3}
+               %{name: "Lançamentos", count: 4}
              ]
     end
 

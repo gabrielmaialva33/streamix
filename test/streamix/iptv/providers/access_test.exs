@@ -5,10 +5,9 @@ defmodule Streamix.Iptv.AccessTest do
 
   alias Streamix.{Catalog, Providers, Search}
 
-  # A degraded provider must drop out of everything a viewer browses — the
-  # browse API, home shelves, search, ranked hydration, the provider
-  # directory — through the one `Access.browsable/2` condition, while a direct
-  # lookup still resolves so playback can fail with an explicit error.
+  # A degraded provider's catalog stays browsable — titles remain visible so
+  # users get explicit playback errors instead of the catalog vanishing.
+  # Only the operator switch (`is_active`) gates browsing.
   setup do
     embedplay = global_provider_fixture(%{name: "Embedplay", provider_type: :embedplay})
     xtream = global_provider_fixture(%{name: "Xtream"})
@@ -52,7 +51,7 @@ defmodule Streamix.Iptv.AccessTest do
     Map.new(surfaces, fn {surface, movies} -> {surface, MapSet.new(movies, & &1.id)} end)
   end
 
-  test "a degraded provider's movies disappear from every browse surface and come back on recovery",
+  test "a degraded provider's movies stay visible on every browse surface",
        %{embedplay_movie: embedplay_movie, xtream_movie: xtream_movie} do
     ids = [embedplay_movie.id, xtream_movie.id]
 
@@ -65,33 +64,27 @@ defmodule Streamix.Iptv.AccessTest do
 
     {:ok, _provider} = Providers.mark_embedplay_degraded(:no_source_available)
 
-    for {surface, seen} <- ids_on(browse_surfaces(ids)) do
-      refute embedplay_movie.id in seen, "#{surface} still lists a degraded provider's movie"
+    # Degraded provider's movies remain browsable
+    for {surface, seen} <- ids_on(browse_surfaces(ids)), surface != :browse_api_by_type do
+      assert embedplay_movie.id in seen,
+             "#{surface} should still list a degraded provider's movie"
 
-      if surface != :browse_api_by_type do
-        assert xtream_movie.id in seen, "#{surface} lost a healthy provider's movie"
-      end
+      assert xtream_movie.id in seen, "#{surface} lost a healthy provider's movie"
     end
 
-    assert Catalog.count_public_catalog_movies(provider_type: :embedplay) == 0
-    assert %{movies_count: 1} = Catalog.get_public_stats(refresh: true)
-    assert {:movie, %{id: featured_id}} = Catalog.get_featured_content()
-    assert featured_id == xtream_movie.id
-
-    {:ok, _provider} = Providers.mark_embedplay_healthy()
-
-    assert embedplay_movie.id in MapSet.new(Catalog.list_public_movies(limit: 50), & &1.id)
     assert Catalog.count_public_catalog_movies(provider_type: :embedplay) == 1
+    assert %{movies_count: 2} = Catalog.get_public_stats(refresh: true)
   end
 
-  test "a degraded provider leaves the provider directory but its titles still resolve directly",
+  test "a degraded provider stays in the provider directory and its titles resolve directly",
        %{embedplay: embedplay, embedplay_movie: embedplay_movie} do
     {:ok, _provider} = Providers.mark_embedplay_degraded(:resolver_outdated)
 
     user = Streamix.AccountsFixtures.user_fixture()
 
-    refute embedplay.id in Enum.map(Providers.list_public_providers(), & &1.id)
-    refute embedplay.id in Enum.map(Providers.list_visible_providers(user.id), & &1.id)
+    # Degraded providers remain in the directory — only is_active hides them
+    assert embedplay.id in Enum.map(Providers.list_public_providers(), & &1.id)
+    assert embedplay.id in Enum.map(Providers.list_visible_providers(user.id), & &1.id)
 
     assert %{id: id, provider: %{health_status: :degraded, is_active: true}} =
              Catalog.get_public_movie(embedplay_movie.id)
