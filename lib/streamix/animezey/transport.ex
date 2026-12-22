@@ -57,7 +57,7 @@ defmodule Streamix.Animezey.Transport do
       receive_timeout: Keyword.get(opts, :timeout, @default_timeout),
       redirect: false,
       retry: false,
-      finch: [name: Streamix.Finch]
+      finch: [name: Streamix.AnimezeyFinch]
     ]
     |> maybe_put(:params, Keyword.get(opts, :params))
     |> maybe_put(:json, Keyword.get(opts, :json))

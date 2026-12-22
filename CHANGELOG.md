@@ -17,6 +17,10 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
   the pre-matched media catalog syncs sequentially with resumable Oban cursors and request budgets, and playback
   resolves short-lived download tickets on demand. Expired sessions mark the provider degraded until renewed.
 
+- `ANIMEZEY_PROXY` routes Animezey through a residential/ISP egress proxy (HTTP CONNECT; no SOCKS5) on a dedicated
+  Finch pool, so a datacenter VPS can reach the upstream, which rejects datacenter ASNs even with a valid session.
+  Prefer IP-whitelist auth at the proxy; userinfo in the URL becomes `Proxy-Authorization`.
+
 - `/stations` reads like a TV guide: a numbered channel list beside a featured station (its picture undimmed, the
   title or series and episode large, a bar between start and end times in Brasília time, what follows, "Assistir ao
   vivo"). On a wide screen picking a channel previews it in the feature; on a phone a row tunes straight in. Below,

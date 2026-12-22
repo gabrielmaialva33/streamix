@@ -284,8 +284,52 @@ if RuntimeConfig.boolean!("ANIMEZEY_ENABLED", get_env.("ANIMEZEY_ENABLED"), fals
     session_cookie: get_env.("ANIMEZEY_SESSION_COOKIE"),
     session_token: get_env.("ANIMEZEY_SESSION_TOKEN"),
     session_expires_at: animezey_session_expires_at
+
+  # Optional egress proxy for Animezey. The upstream rejects datacenter
+  # ASNs at the application layer (403 SESSION_REQUIRED) even with a valid
+  # session, so a production VPS must egress through a residential/ISP
+  # proxy. Finch tunnels the HTTPS upstream through an HTTP(S) proxy with
+  # CONNECT; SOCKS5 is not supported. Prefer IP-whitelist auth at the
+  # proxy (no userinfo in the URL) to keep the credential out of the
+  # environment; userinfo, when present, becomes Proxy-Authorization.
+  animezey_proxy =
+    case get_env.("ANIMEZEY_PROXY") do
+      blank when blank in [nil, ""] ->
+        nil
+
+      raw ->
+        uri = URI.parse(raw)
+
+        scheme =
+          case uri.scheme do
+            "http" ->
+              :http
+
+            "https" ->
+              :https
+
+            _ ->
+              raise ArgumentError,
+                    "invalid ANIMEZEY_PROXY; expected http(s)://[user:pass@]host:port"
+          end
+
+        unless is_binary(uri.host) and uri.host != "" and is_integer(uri.port) do
+          raise ArgumentError, "invalid ANIMEZEY_PROXY; host and port are required"
+        end
+
+        headers =
+          case uri.userinfo do
+            nil -> []
+            info -> [{"proxy-authorization", "Basic " <> Base.encode64(info)}]
+          end
+
+        [scheme: scheme, host: uri.host, port: uri.port, headers: headers]
+    end
+
+  config :streamix, :animezey_proxy, animezey_proxy
 else
   config :streamix, :animezey_provider, enabled: false
+  config :streamix, :animezey_proxy, nil
 end
 
 # Torrent aggregator provider. Off by default — it requires an rqbit

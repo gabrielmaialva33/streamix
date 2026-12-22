@@ -84,6 +84,12 @@ defmodule Streamix.Application do
         # segment fetches, so consecutive segments from one CDN host reuse a
         # warm TCP/TLS connection instead of handshaking per segment.
         {Finch, name: Streamix.HlsFinch, pools: hls_finch_pools()},
+        # Dedicated pool for Animezey. Isolates its sequential, rate-limited
+        # traffic from the shared sync pool, and — when ANIMEZEY_PROXY is
+        # set — routes every request through a residential/ISP proxy so a
+        # datacenter VPS egresses from an allowed ASN (the upstream 403s
+        # datacenter IPs). Finch tunnels the HTTPS upstream via CONNECT.
+        {Finch, name: Streamix.AnimezeyFinch, pools: animezey_finch_pools()},
         # Re-pins public DNS resolvers (1.1.1.1, 8.8.8.8) on top of
         # /etc/resolv.conf — see DnsKeeper module doc for why this is
         # needed on the Docker bridge network.
@@ -233,6 +239,37 @@ defmodule Streamix.Application do
         pool_max_idle_time: :timer.minutes(5)
       ]
     })
+  end
+
+  # Single low-concurrency pool for Animezey's sequential, rate-limited
+  # API. When `:animezey_proxy` is configured (ANIMEZEY_PROXY), every
+  # connection tunnels the HTTPS upstream through that HTTP(S) proxy via
+  # CONNECT, so a datacenter VPS egresses from a residential/ISP IP that
+  # the upstream accepts. No proxy configured → a plain isolated pool.
+  defp animezey_finch_pools do
+    base = [
+      size: 10,
+      count: 1,
+      protocols: [:http1],
+      conn_max_idle_time: :timer.seconds(30),
+      pool_max_idle_time: :timer.minutes(5)
+    ]
+
+    conn_opts =
+      case Application.get_env(:streamix, :animezey_proxy) do
+        proxy when is_list(proxy) ->
+          [
+            conn_opts: [
+              proxy: {proxy[:scheme], proxy[:host], proxy[:port], []},
+              proxy_headers: proxy[:headers]
+            ]
+          ]
+
+        _nil ->
+          []
+      end
+
+    %{:default => base ++ conn_opts}
   end
 
   # Configure Erlang's DNS resolver to avoid stale cache in containers
