@@ -703,8 +703,14 @@ if nvidia_api_key = get_env.("NVIDIA_API_KEY") do
     embedding_dimensions: nvidia_embedding_dimensions
 end
 
+# Sign-ups are closed unless opted in; the test suite exercises the open flow.
 config :streamix, :registration,
-  enabled: RuntimeConfig.boolean!("REGISTRATION_ENABLED", get_env.("REGISTRATION_ENABLED"), false)
+  enabled:
+    RuntimeConfig.boolean!(
+      "REGISTRATION_ENABLED",
+      get_env.("REGISTRATION_ENABLED"),
+      config_env() == :test
+    )
 
 # Qdrant vector database configuration
 # Required for semantic search functionality
