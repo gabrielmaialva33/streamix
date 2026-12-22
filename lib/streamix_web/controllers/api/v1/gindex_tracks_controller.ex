@@ -54,7 +54,7 @@ defmodule StreamixWeb.Api.V1.GindexTracksController do
       {:error, :not_found} ->
         Response.error(conn, :not_found, "content_not_found", "Content not found")
 
-      {:error, :not_gindex} ->
+      {:error, :not_animezey} ->
         # Choki content has its own track enumeration via hls.js — there's
         # nothing for us to probe server-side. Tell the client so it can
         # fall back to the runtime path.

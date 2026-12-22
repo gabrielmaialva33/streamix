@@ -4,6 +4,10 @@ defmodule Streamix.Repo.Migrations.ReplaceGindexWithAnimezey do
   @new_url "https://animezey.download"
   @old_url "https://animezey16082023.animezey16082023.workers.dev"
 
+  # migration-safety: reviewed — the provider_type check constraint is dropped and
+  # immediately recreated with the new enum (gindex → animezey) in the same migration,
+  # so no window exists without a constraint; DROP IF EXISTS is idempotent and `down`
+  # restores the previous constraint. No data is dropped.
   def up do
     execute("ALTER TABLE providers DROP CONSTRAINT IF EXISTS providers_provider_type_check")
 
