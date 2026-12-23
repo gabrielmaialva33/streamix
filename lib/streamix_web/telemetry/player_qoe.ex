@@ -6,7 +6,7 @@ defmodule StreamixWeb.Telemetry.PlayerQoe do
   Only fixed labels and numeric session measurements reach `:telemetry`.
   """
 
-  @known_engines MapSet.new(~w(native hls mpegts avplayer avbridge h265web unknown))
+  @known_engines MapSet.new(~w(native hls mpegts avplayer unknown))
 
   @known_events MapSet.new(
                   ~w(begin engine metadata ready playing stall_start stall_end recovery fallback error fatal_error finish)

@@ -379,8 +379,6 @@ defmodule StreamixWeb.E2E.PlayerLifecycleTest do
             activeEngineId: orchestratorSnapshot ? orchestratorSnapshot.engineId : null,
             orchestratorPresent: Boolean(orchestratorSnapshot),
             usingAVPlayer: hook ? Boolean(hook.usingAVPlayer) : false,
-            usingAvbridge: hook ? Boolean(hook.usingAvbridge) : false,
-            usingH265web: hook ? Boolean(hook.usingH265web) : false,
             streamLoaderPresent: Boolean(hook && hook.streamLoader),
             playerState: orchestratorSnapshot ? orchestratorSnapshot.lifecycle.state : null,
             mediaCapability: hook ? hook.mediaCapabilityProfile : null,

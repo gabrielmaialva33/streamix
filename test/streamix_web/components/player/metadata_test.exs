@@ -60,10 +60,4 @@ defmodule StreamixWeb.PlayerComponents.MetadataTest do
     assert Metadata.episode_subtitle(episode) == "T2:E3"
     assert Metadata.subtitle(episode, :episode) == "Example Series - T2:E3"
   end
-
-  test "detects the heavy 4K HEVC playback tier without classifying ordinary media" do
-    assert Metadata.uhd_hevc?(%{gindex_path: "/Filmes/Movie.2160p.HEVC.mkv"})
-    assert Metadata.uhd_hevc?(%{title: "Movie 4K"})
-    refute Metadata.uhd_hevc?(%{title: "Movie 1080p H264"})
-  end
 end

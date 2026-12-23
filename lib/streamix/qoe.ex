@@ -25,7 +25,7 @@ defmodule Streamix.Qoe do
     install_prompt
     unknown
   )
-  @engines ~w(native hls dash shaka mpegts webcodecs avbridge avplayer h265web vlc torrent unknown)
+  @engines ~w(native hls dash shaka mpegts webcodecs avplayer vlc torrent unknown)
   @content_types ~w(live vod channel movie series episode anime torrent unknown)
   @stream_types ~w(hls mpegts ts mp4 mkv flv dash torrent unknown)
   @display_modes ~w(browser standalone fullscreen minimal-ui unknown)

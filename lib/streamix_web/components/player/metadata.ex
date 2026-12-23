@@ -3,8 +3,6 @@ defmodule StreamixWeb.PlayerComponents.Metadata do
 
   alias Streamix.PublicUrls
 
-  @fourk_hevc_pattern ~r/(2160p|\b4k\b|uhd|hevc|x265|h265|hvc1|hev1)/i
-
   # Streamix's own gateways are already CORS-safe origins. Wrapping the HLS
   # gateway's master in the stream proxy without `edge=1` would leave its
   # root-relative playlist references resolving against the proxy host, and
@@ -162,18 +160,6 @@ defmodule StreamixWeb.PlayerComponents.Metadata do
   end
 
   defp backdrop(_content), do: nil
-
-  @spec uhd_hevc?(map()) :: boolean()
-  def uhd_hevc?(content) when is_map(content) do
-    haystack =
-      content
-      |> Map.take([:gindex_path, :title, :name])
-      |> Map.values()
-      |> Enum.reject(&is_nil/1)
-      |> Enum.join(" ")
-
-    haystack != "" and Regex.match?(@fourk_hevc_pattern, haystack)
-  end
 
   defp extension_from_path(value) when is_binary(value) and value != "" do
     decoded = URI.decode(value)

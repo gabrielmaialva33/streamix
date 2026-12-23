@@ -11,7 +11,7 @@ defmodule StreamixWeb.Telemetry.PlayerLifecycle do
 
   alias StreamixWeb.Telemetry.PlayerQoe
 
-  @known_engines MapSet.new(~w(native hls mpegts avplayer avbridge h265web unknown))
+  @known_engines MapSet.new(~w(native hls mpegts avplayer unknown))
 
   @known_states MapSet.new(
                   ~w(idle selecting_source loading ready playing stalled recovering ended terminal destroyed unknown)

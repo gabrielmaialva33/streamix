@@ -886,19 +886,7 @@ config :streamix,
   # endpoint via `X-Internal-Auth`. Required for the direct route to
   # function — when unset the controller responds with 401 and the
   # nginx Lua falls back through its error handler.
-  animezey_resolve_secret: get_env.("ANIMEZEY_RESOLVE_SECRET"),
-  # Opt the browser into the avbridge engine for Animezey MKV/HEVC.
-  # Preferred path: lighter bundle, MIT, does not need
-  # SharedArrayBuffer. The hook falls back to AVPlayer if init
-  # fails (e.g. the runtime cannot decode HEVC via WebCodecs).
-  feature_avbridge:
-    RuntimeConfig.boolean!("FEATURE_AVBRIDGE", get_env.("FEATURE_AVBRIDGE"), false),
-  # Opt the browser into the h265web.js engine for Animezey MKV/HEVC
-  # content. Alternate GPU path; needs SAB + COOP+COEP headers to
-  # actually run multi-threaded decode (without them the SDK boots
-  # but the AudioContext/decoder pipeline never starts). Off by
-  # default; flip when the headers are wired.
-  feature_h265web: RuntimeConfig.boolean!("FEATURE_H265WEB", get_env.("FEATURE_H265WEB"), false)
+  animezey_resolve_secret: get_env.("ANIMEZEY_RESOLVE_SECRET")
 
 config :streamix,
   player_lifecycle_logs:

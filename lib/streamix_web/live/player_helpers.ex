@@ -361,10 +361,9 @@ defmodule StreamixWeb.PlayerHelpers do
     token = StreamToken.sign_movie(movie.id, user_id)
 
     if gindex_content?(movie) do
-      # 4K HEVC GIndex content streams direct from the nginx hop
-      # (`gindex.mahina.fun/stream`) — keeps the BEAM out of the
-      # bytes path and lets the browser-side h265web.js engine open
-      # the stream URL it can pump straight into the canvas.
+      # GIndex content streams direct from the nginx hop
+      # (`gindex.mahina.fun/stream`), which keeps the BEAM out of the
+      # bytes path.
       {:ok, build_gindex_stream_url(token)}
     else
       {:ok, xtream_stream_url(token, provider, :movie, movie, opts)}

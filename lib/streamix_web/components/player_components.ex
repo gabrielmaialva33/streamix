@@ -87,19 +87,6 @@ defmodule StreamixWeb.PlayerComponents do
         :player_lifecycle_logs,
         Application.get_env(:streamix, :player_lifecycle_logs, false) |> to_string()
       )
-      |> assign(
-        :feature_avbridge,
-        Application.get_env(:streamix, :feature_avbridge, false) |> to_string()
-      )
-      |> assign(
-        :feature_h265web,
-        Application.get_env(:streamix, :feature_h265web, false) |> to_string()
-      )
-      # Tier hint that the JS engine_selector keys off so we route only
-      # the heavy 4K HEVC content through the GPU path. Anything else
-      # plays just fine on AVPlayer (libmedia) and we keep the bundle
-      # off the critical path.
-      |> assign(:uhd_hevc, Metadata.uhd_hevc?(assigns.content) |> to_string())
       |> assign(:poster, poster_url(assigns.content, assigns.content_type))
 
     ~H"""
@@ -124,9 +111,6 @@ defmodule StreamixWeb.PlayerComponents do
       data-player-poster={@poster}
       data-provider-id={@provider_id}
       data-player-lifecycle-logs={@player_lifecycle_logs}
-      data-feature-avbridge={@feature_avbridge}
-      data-feature-h265web={@feature_h265web}
-      data-uhd-hevc={@uhd_hevc}
       data-media-title={@media_title}
       data-media-subtitle={@media_subtitle}
       data-imdb-id={Map.get(@content, :imdb_id)}
@@ -288,17 +272,6 @@ defmodule StreamixWeb.PlayerComponents do
            next diff wipes it and you end up with audio-only. --%>
       <div
         id="avplayer-mount"
-        phx-update="ignore"
-        class="absolute inset-0 z-0 hidden"
-      />
-
-      <%!-- h265web.js mount point. Same trick as avplayer-mount above:
-           h265web injects its own <canvas> inside this div, so we keep
-           it under `phx-update="ignore"` to survive LiveView patches.
-           Hidden by default; `playWithH265web` flips it visible and
-           hides the native <video> below. --%>
-      <div
-        id="h265web-mount"
         phx-update="ignore"
         class="absolute inset-0 z-0 hidden"
       />
