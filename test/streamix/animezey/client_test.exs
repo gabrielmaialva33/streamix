@@ -42,7 +42,7 @@ defmodule Streamix.Animezey.ClientTest do
   test "lists a mediaCatalog page with the injected cookie" do
     Req.Test.stub(__MODULE__, fn conn ->
       assert conn.request_path == "/api/category/filmes"
-      assert conn.query_string == "limit=100&offset=40"
+      assert conn.query_string == "limit=100&offset=40&includeFacets=0"
       assert Plug.Conn.get_req_header(conn, "cookie") == ["animezey_session=test-cookie"]
       Req.Test.json(conn, %{"items" => [], "hasMore" => false})
     end)

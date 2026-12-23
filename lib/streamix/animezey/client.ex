@@ -17,7 +17,11 @@ defmodule Streamix.Animezey.Client do
 
   def list_category(slug, opts) when slug in @categories do
     params =
-      [limit: Keyword.get(opts, :limit, 100), offset: Keyword.get(opts, :offset, 0)]
+      [
+        limit: Keyword.get(opts, :limit, 100),
+        offset: Keyword.get(opts, :offset, 0),
+        includeFacets: "0"
+      ]
       |> maybe_put(:sort, Keyword.get(opts, :sort))
 
     get_json("/api/category/#{encode_segment(slug)}", Keyword.put(opts, :params, params))
