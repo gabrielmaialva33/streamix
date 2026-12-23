@@ -3,38 +3,15 @@ import test from "node:test";
 
 import {
   getPlaybackResourcePolicy,
-  hasWebCodecsHevcSupport,
   isAppleTouchDevice,
   isAppleWebKitBrowser,
   isDirectStreamUrlAllowed,
   isFirefoxBrowser,
   isStandalonePwa,
-  readEngineFlag,
   scheduleLowPriority,
 } from "../player/playback_environment.js";
 
-test("reads experimental engine flags without requiring browser storage", () => {
-  assert.equal(readEngineFlag({ dataset: { featureAvbridge: "true" } }, "avbridge"), true);
-  assert.equal(
-    readEngineFlag({}, "h265web", {
-      getItem(key) {
-        return key === "streamix:h265web" ? "true" : null;
-      },
-    }),
-    true,
-  );
-  assert.equal(
-    readEngineFlag({}, "avbridge", {
-      getItem() {
-        throw new Error("storage blocked");
-      },
-    }),
-    false,
-  );
-});
-
 test("classifies playback environment capabilities", () => {
-  assert.equal(hasWebCodecsHevcSupport({ VideoDecoder() {} }), true);
   assert.equal(isFirefoxBrowser({ userAgent: "Mozilla Firefox/140" }), true);
   assert.equal(
     isAppleWebKitBrowser({

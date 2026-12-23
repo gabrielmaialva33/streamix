@@ -86,14 +86,14 @@ function createEngine(overrides = {}) {
 
 test("validates the concrete engine contract at construction", () => {
   assert.throws(
-    () => new PlaybackEngineAdapter({ id: ENGINE_ID.AVBRIDGE, engine: null }),
+    () => new PlaybackEngineAdapter({ id: ENGINE_ID.AVPLAYER, engine: null }),
     /requires an engine object/,
   );
 
   assert.throws(
     () =>
       new PlaybackEngineAdapter({
-        id: ENGINE_ID.AVBRIDGE,
+        id: ENGINE_ID.AVPLAYER,
         engine: { load() {} },
       }),
     /missing required methods: play, pause, seek, destroy/,
@@ -112,11 +112,11 @@ test("validates the concrete engine contract at construction", () => {
 test("delegates the stable playback surface without exposing implementation details", async () => {
   const engine = createEngine();
   const adapter = createPlaybackEngineAdapter({
-    id: ENGINE_ID.AVBRIDGE,
+    id: ENGINE_ID.AVPLAYER,
     engine,
   });
 
-  assert.equal(adapter.id, ENGINE_ID.AVBRIDGE);
+  assert.equal(adapter.id, ENGINE_ID.AVPLAYER);
   assert.equal(await adapter.init(), "initialized");
   assert.equal(await adapter.load("movie.mkv", { startTime: 12 }), "loaded");
   assert.equal(await adapter.play(), "playing");
@@ -153,7 +153,7 @@ test("normalizes seek input and publishes a bounded immutable snapshot", async (
     isPlaying: () => false,
   });
   const adapter = createPlaybackEngineAdapter({
-    id: ENGINE_ID.AVBRIDGE,
+    id: ENGINE_ID.AVPLAYER,
     engine,
   });
 
@@ -162,7 +162,7 @@ test("normalizes seek input and publishes a bounded immutable snapshot", async (
 
   const snapshot = adapter.snapshot();
   assert.deepEqual(snapshot, {
-    engine: ENGINE_ID.AVBRIDGE,
+    engine: ENGINE_ID.AVPLAYER,
     currentTime: 0,
     duration: 0,
     paused: true,
@@ -174,7 +174,7 @@ test("normalizes seek input and publishes a bounded immutable snapshot", async (
 test("translates normalized event names and returns an unsubscribe function", () => {
   const engine = createEngine();
   const adapter = createPlaybackEngineAdapter({
-    id: ENGINE_ID.AVBRIDGE,
+    id: ENGINE_ID.AVPLAYER,
     engine,
     eventMap: {
       [ENGINE_EVENT.ERROR]: "engine-error",
@@ -200,7 +200,7 @@ test("teardown is idempotent and soft controls tolerate cleanup races", async ()
     },
   });
   const adapter = createPlaybackEngineAdapter({
-    id: ENGINE_ID.AVBRIDGE,
+    id: ENGINE_ID.AVPLAYER,
     engine,
   });
 
@@ -222,7 +222,7 @@ test("teardown is idempotent and soft controls tolerate cleanup races", async ()
     [["destroy"]],
   );
   assert.deepEqual(adapter.snapshot(), {
-    engine: ENGINE_ID.AVBRIDGE,
+    engine: ENGINE_ID.AVPLAYER,
     currentTime: 0,
     duration: 0,
     paused: true,
@@ -259,7 +259,7 @@ test("optional capabilities degrade to safe defaults", () => {
   delete engine.setVolume;
 
   const adapter = createPlaybackEngineAdapter({
-    id: ENGINE_ID.AVBRIDGE,
+    id: ENGINE_ID.AVPLAYER,
     engine,
   });
 

@@ -13,7 +13,6 @@ test("builds one explicit player state from the hook dataset", () => {
       contentType: "vod",
       expectedDuration: "7200",
       startAt: "1830",
-      featureAvbridge: "true",
       imdbId: "tt123",
       mediaTitle: "Filme",
       nextEpisode: '{"id":9}',
@@ -32,7 +31,6 @@ test("builds one explicit player state from the hook dataset", () => {
         isIosPwaMode: () => true,
         now: () => 1234,
         parseNextEpisode: () => ({ id: 9 }),
-        readEngineFlag: (_el, engine) => engine === "avbridge",
         selectStreamingMode: (contentType, quality) => `${contentType}:${quality}`,
       },
     },
@@ -45,8 +43,6 @@ test("builds one explicit player state from the hook dataset", () => {
   assert.equal(state.startAt, 1830);
   assert.equal(state.subtitleOffsetMs, 250);
   assert.equal(state.subtitlesEnabled, false);
-  assert.equal(state.featureFlagAvbridge, true);
-  assert.equal(state.featureFlagH265web, false);
   assert.equal(state.partyMode, true);
   assert.equal(state.partyRole, "viewer");
   assert.equal(state.iosPwaMode, true);
@@ -84,7 +80,6 @@ test("uses live defaults, rejects malformed numeric state, and reports invalid n
         isIosPwaMode: () => false,
         now: () => 0,
         parseNextEpisode: () => null,
-        readEngineFlag: () => false,
         selectStreamingMode: (contentType) => {
           selectedContentType = contentType;
           return "automatic-live";
@@ -107,7 +102,6 @@ test("does not share mutable defaults between player instances", () => {
     isIosPwaMode: () => false,
     now: () => 0,
     parseNextEpisode: () => null,
-    readEngineFlag: () => false,
     selectStreamingMode: () => "live",
   };
   const first = createInitialPlayerState(createElement(), { dependencies });
@@ -125,7 +119,6 @@ test("client revision comes from the page's served build meta, with untrusted va
     isIosPwaMode: () => false,
     now: () => 0,
     parseNextEpisode: () => null,
-    readEngineFlag: () => false,
     selectStreamingMode: () => "live",
   };
   const documentRef = { querySelector: () => ({ content: "b".repeat(40) }) };
@@ -147,7 +140,6 @@ test("a missing or invalid start offset means the start of the title", () => {
       isIosPwaMode: () => false,
       now: () => 0,
       parseNextEpisode: () => null,
-      readEngineFlag: () => false,
       selectStreamingMode: () => "vod:good",
     },
   };
@@ -168,7 +160,6 @@ test("storage identity separates equal media ids by entity and account", () => {
           createPlaybackMetrics: () => ({}),
           isIosPwaMode: () => false,
           parseNextEpisode: () => null,
-          readEngineFlag: () => false,
           selectStreamingMode: () => "balanced",
         },
       },

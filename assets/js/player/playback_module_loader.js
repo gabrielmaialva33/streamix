@@ -25,15 +25,3 @@ export const loadAVPlayer = createLazyModuleLoader({
     preloadAVPlayerRuntime,
   }),
 });
-
-export const loadAvbridge = createLazyModuleLoader({
-  label: "avbridge",
-  load: () => import("../media/avbridge_wrapper.js"),
-  select: ({ AvbridgeWrapper }) => ({ AvbridgeWrapper }),
-});
-
-export const loadH265web = createLazyModuleLoader({
-  label: "h265web",
-  load: () => import("../media/h265web_wrapper.js"),
-  select: ({ H265webWrapper }) => ({ H265webWrapper }),
-});

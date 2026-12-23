@@ -23,7 +23,7 @@ test("PlayerTrackController remains independent of engines, Phoenix, and the hoo
   const controller = await source(controllerUrl);
 
   assert.doesNotMatch(controller, /phoenix|liveview|video_player/i);
-  assert.doesNotMatch(controller, /hls|mpegts|avplayer|avbridge|h265web|native_playback/i);
+  assert.doesNotMatch(controller, /hls|mpegts|avplayer|native_playback/i);
   assert.doesNotMatch(controller, /document\.|window\.|querySelector/);
 });
 
@@ -247,7 +247,7 @@ test("TrackOperations stays behind an explicit host, independent of engines and 
   assert.doesNotMatch(operations, /document\.|window\.|querySelector|globalThis\./);
   assert.doesNotMatch(
     operations,
-    /hls_playback|mpegts|avplayer_wrapper|avbridge|h265web|native_playback_engine|stream_loader/i,
+    /hls_playback|mpegts|avplayer_wrapper|native_playback_engine|stream_loader/i,
   );
   assert.doesNotMatch(operations, /this\.host\.(video|avPlayer|playbackOrchestrator|el)\b/);
 });

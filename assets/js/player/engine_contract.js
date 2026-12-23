@@ -3,8 +3,6 @@ export const ENGINE_ID = Object.freeze({
   HLS: "hls",
   MPEGTS: "mpegts",
   AVPLAYER: "avplayer",
-  AVBRIDGE: "avbridge",
-  H265WEB: "h265web",
   UNKNOWN: "unknown",
 });
 
@@ -14,8 +12,6 @@ export const ENGINE_SELECTION = Object.freeze({
   MPEGTS: "mpegts",
   MPEGTS_FLV: "mpegts-flv",
   AVPLAYER: "avplayer",
-  AVBRIDGE: "avbridge",
-  H265WEB: "h265web",
   FLV_UNSUPPORTED: "flv-unsupported",
 });
 
@@ -126,8 +122,6 @@ const SELECTION_TO_ENGINE_ID = new Map([
   [ENGINE_SELECTION.MPEGTS, ENGINE_ID.MPEGTS],
   [ENGINE_SELECTION.MPEGTS_FLV, ENGINE_ID.MPEGTS],
   [ENGINE_SELECTION.AVPLAYER, ENGINE_ID.AVPLAYER],
-  [ENGINE_SELECTION.AVBRIDGE, ENGINE_ID.AVBRIDGE],
-  [ENGINE_SELECTION.H265WEB, ENGINE_ID.H265WEB],
   [ENGINE_SELECTION.FLV_UNSUPPORTED, ENGINE_ID.UNKNOWN],
 ]);
 
@@ -154,8 +148,6 @@ export function assertEngineSelection(value) {
 
 export function engineIdFromRuntime(runtime = {}) {
   if (runtime.usingAVPlayer) return ENGINE_ID.AVPLAYER;
-  if (runtime.usingH265web) return ENGINE_ID.H265WEB;
-  if (runtime.usingAvbridge) return ENGINE_ID.AVBRIDGE;
   if (isEngineId(runtime.mediaElementEngine?.id)) {
     return runtime.mediaElementEngine.id;
   }

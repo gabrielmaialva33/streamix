@@ -1,10 +1,10 @@
 const LEGACY_STORAGE_KEY = "streamix:player:aspect";
 const VALID_MODES = new Set(["auto", "cover", "16-9", "4-3", "native"]);
 
-// AVPlayer (libmedia) and h265web each render into their own mount and
-// size the canvas themselves, so both need to be re-styled on every mode
-// change — see the custom properties in assets/css/platform.css.
-const MOUNT_SELECTORS = ["#avplayer-mount", "#h265web-mount"];
+// AVPlayer (libmedia) renders into its own mount and sizes the canvas
+// itself, so it needs to be re-styled on every mode change — see the
+// custom properties in assets/css/platform.css.
+const MOUNT_SELECTORS = ["#avplayer-mount"];
 
 export function normalizeAspectMode(mode) {
   return VALID_MODES.has(mode) ? mode : "auto";

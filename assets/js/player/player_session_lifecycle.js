@@ -4,7 +4,12 @@ import { resolveStreamType } from "../media/stream_loader.js";
 import { isWebCodecsSupported } from "../media/webcodecs_decoder.js";
 import { isMSEInWorkersSupported } from "../media/worker_mse.js";
 import { currentDeviceClass } from "../telemetry/client_telemetry.js";
-import { assertEngineSelection, engineIdFromRuntime, PLAYBACK_STATE } from "./engine_contract.js";
+import {
+  assertEngineSelection,
+  ENGINE_ID,
+  engineIdFromRuntime,
+  PLAYBACK_STATE,
+} from "./engine_contract.js";
 import { selectEngineDecision } from "./engine_selector.js";
 import { isStandalonePwa } from "./playback_environment.js";
 import { createPlaybackOrchestrator } from "./playback_orchestrator.js";
@@ -25,7 +30,7 @@ export const playerSessionLifecycle = {
       if (this._memorySeekTokens.size === 0) {
         this.providerEngineMemory?.interrupt();
         this.startupPresentation?.attach({
-          native: !["avplayer", "h265web"].includes(engineIdFromRuntime(this)),
+          native: engineIdFromRuntime(this) !== ENGINE_ID.AVPLAYER,
         });
       }
     };
@@ -80,21 +85,6 @@ export const playerSessionLifecycle = {
     this.nativeSubtitleController?.reset();
     this.releaseExternalSubtitleSourceLease();
     this.subtitleSourceResolver?.reset();
-    if (this.avbridge) {
-      this.avbridge.destroy().catch((err) => {
-        log.debug("[VideoPlayer] avbridge cleanup threw:", err);
-      });
-      this.avbridge = null;
-    }
-    this.usingAvbridge = false;
-
-    if (this.h265web) {
-      this.h265web.destroy().catch((err) => {
-        log.debug("[VideoPlayer] h265web cleanup threw:", err);
-      });
-      this.h265web = null;
-    }
-    this.usingH265web = false;
 
     const avContainer = this.el?.querySelector("#avplayer-mount");
     if (avContainer) {
@@ -150,20 +140,6 @@ export const playerSessionLifecycle = {
       this.avPlayer?.destroy?.();
     } catch (error) {
       log.debug("[VideoPlayer] Emergency AVPlayer teardown failed:", error);
-    }
-
-    try {
-      this.avbridge?.pause?.();
-      this.avbridge?.destroy?.();
-    } catch (error) {
-      log.debug("[VideoPlayer] Emergency avbridge teardown failed:", error);
-    }
-
-    try {
-      this.h265web?.pause?.();
-      this.h265web?.destroy?.();
-    } catch (error) {
-      log.debug("[VideoPlayer] Emergency h265web teardown failed:", error);
     }
   },
   beginPlaybackSession() {
@@ -338,8 +314,6 @@ export const playerSessionLifecycle = {
     this.playbackEngineActivation = null;
     this.nativeEngineActivation = null;
     this.avPlayerEngineActivation = null;
-    this.avbridgeEngineActivation = null;
-    this.h265webEngineActivation = null;
     this.watchPartyPolicy = null;
     this.streamTransport = null;
     this.playbackEngineTransitionController = null;

@@ -5,12 +5,10 @@ import { ContentType, selectStreamingMode } from "../media/streaming_config.js";
 import { createWatchPartyPlayerPolicy } from "../watch_party/player_policy.js";
 import { createAudioController } from "./audio_controller.js";
 import { audioOutputVolume } from "./audio_state.js";
-import { createAvbridgeEngineActivation } from "./avbridge_engine_activation.js";
 import { createAvPlayerEngineActivation } from "./avplayer_engine_activation.js";
 import { ENGINE_SELECTION, PLAYBACK_STATE } from "./engine_contract.js";
 import { createEngineRecoveryPolicy } from "./engine_recovery_policy.js";
 import { createErrorReport, detectErrorPatterns, formatErrorForLog } from "./error_telemetry.js";
-import { createH265webEngineActivation } from "./h265web_engine_activation.js";
 import { createHlsEngineActivation } from "./hls_engine_activation.js";
 import { createHlsRecoveryCoordinator } from "./hls_recovery_coordinator.js";
 import { createIosPwaPlaybackController } from "./ios_pwa_playback_controller.js";
@@ -421,8 +419,6 @@ export const playerComposition = {
     this.nativeEngineActivation = createNativeEngineActivation({ host });
     this.avPlayerEngineActivation?.destroy();
     this.avPlayerEngineActivation = createAvPlayerEngineActivation({ host });
-    this.avbridgeEngineActivation = createAvbridgeEngineActivation({ host });
-    this.h265webEngineActivation = createH265webEngineActivation({ host });
 
     this.playbackEngineActivation = createPlaybackEngineActivation({
       host,
@@ -432,8 +428,6 @@ export const playerComposition = {
         [ENGINE_SELECTION.MPEGTS_FLV]: mpegtsActivation,
         [ENGINE_SELECTION.NATIVE]: this.nativeEngineActivation,
         [ENGINE_SELECTION.AVPLAYER]: this.avPlayerEngineActivation,
-        [ENGINE_SELECTION.AVBRIDGE]: this.avbridgeEngineActivation,
-        [ENGINE_SELECTION.H265WEB]: this.h265webEngineActivation,
         [ENGINE_SELECTION.FLV_UNSUPPORTED]: () => {
           this.showPlaybackError(FLV_UNSUPPORTED_MESSAGE);
           return false;
@@ -555,13 +549,9 @@ export const playerComposition = {
       flushPlaybackMetrics: (...args) => this.flushPlaybackMetrics(...args),
       getAVPlayer: () => this.avPlayer,
       getAVPlayerMount: () => this.el?.querySelector("#avplayer-mount") ?? null,
-      getAvbridge: () => this.avbridge,
       getContentType: () => this.contentType,
       getCurrentUrl: () => this.currentUrl,
       getFallbackAttempts: () => this.fallbackAttempts,
-      getH265web: () => this.h265web,
-      getH265webBaseUrl: () => this.el?.dataset?.h265webBaseUrl || null,
-      getH265webMount: () => this.el?.querySelector("#h265web-mount") ?? null,
       getNativeBufferManager: () => this.nativeBufferManager,
       getNativeBufferingController: () => this.nativeBufferingController,
       getNativeHlsSupport: () => this.getNativeHlsSupport(),
@@ -598,12 +588,6 @@ export const playerComposition = {
       markAVPlayerAttempted: () => {
         this.avPlayerAttempted = true;
       },
-      markAvbridgeAttempted: () => {
-        this.avbridgeAttempted = true;
-      },
-      markH265webAttempted: () => {
-        this.h265webAttempted = true;
-      },
       markMpegtsRecovered: () => {},
       markPlaying: () => {
         this.recoveryGuard?.resume();
@@ -639,12 +623,6 @@ export const playerComposition = {
       setAVPlayer: (engine) => {
         this.avPlayer = engine;
       },
-      setAvbridge: (engine) => {
-        this.avbridge = engine;
-      },
-      setH265web: (engine) => {
-        this.h265web = engine;
-      },
       setAudioTrack: (trackIndex) => this.setAudioTrack(trackIndex),
       setNativeBufferManager: (manager) => {
         this.nativeBufferManager = manager;
@@ -658,12 +636,6 @@ export const playerComposition = {
       setSubtitleTrack: (trackIndex) => this.setSubtitleTrack(trackIndex),
       setUsingAVPlayer: (using) => {
         this.usingAVPlayer = using === true;
-      },
-      setUsingAvbridge: (using) => {
-        this.usingAvbridge = using === true;
-      },
-      setUsingH265web: (using) => {
-        this.usingH265web = using === true;
       },
       showPlaybackError: (message, hint = null, reason) =>
         this.showPlaybackError(message, hint, reason),

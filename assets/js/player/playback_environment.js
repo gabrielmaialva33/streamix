@@ -1,21 +1,5 @@
 import { isAppleTouch, isStandalone } from "../core/browser_environment.js";
 
-export const hasWebCodecsHevcSupport = (windowRef = globalThis.window) =>
-  typeof windowRef?.VideoDecoder === "function";
-
-export function readEngineFlag(containerEl, engine, storage) {
-  const dataKey = `feature${engine.charAt(0).toUpperCase()}${engine.slice(1)}`;
-  if (containerEl?.dataset?.[dataKey] === "true") return true;
-
-  try {
-    const flagStorage = storage ?? globalThis.localStorage;
-    return flagStorage?.getItem(`streamix:${engine}`) === "true";
-  } catch {
-    // Locked-down browser storage means the experimental engine stays disabled.
-    return false;
-  }
-}
-
 export const isFirefoxBrowser = (navigatorRef = globalThis.navigator) =>
   /firefox/i.test(navigatorRef?.userAgent || "");
 

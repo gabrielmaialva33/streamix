@@ -96,7 +96,6 @@ test("browser integration consumes commands without owning playback engines", ()
     "hls.js",
     "mpegts.js",
     "AVPlayer",
-    "H265Web",
     "engine_selector",
     "engine_factory",
     "source_failover",

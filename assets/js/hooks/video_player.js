@@ -27,7 +27,6 @@ import { installPlaybackBridge } from "../player/playback_bridge.js";
 import { createPlaybackEngineAdapter } from "../player/playback_engine_adapter.js";
 import {
   getPlaybackResourcePolicy,
-  hasWebCodecsHevcSupport,
   isAppleWebKitBrowser,
   isDirectStreamUrlAllowed,
   isFirefoxBrowser,
@@ -393,18 +392,11 @@ const VideoPlayer = {
   },
 
   isCanvasPlaybackActive() {
-    return !!(
-      this.usingAVPlayer ||
-      this.usingAvbridge ||
-      this.usingH265web ||
-      this._switchingToAVPlayer
-    );
+    return !!(this.usingAVPlayer || this._switchingToAVPlayer);
   },
 
   getActivePlaybackEngine() {
     if (this.usingAVPlayer && this.avPlayer) return this.avPlayer;
-    if (this.usingAvbridge && this.avbridge) return this.avbridge;
-    if (this.usingH265web && this.h265web) return this.h265web;
     return this.mediaElementEngine;
   },
 
@@ -441,12 +433,7 @@ const VideoPlayer = {
   },
 
   usesNativePlaybackEvents() {
-    return (
-      !this._suppressNativePlaybackEvents &&
-      !this.usingAVPlayer &&
-      !this.usingH265web &&
-      !this._switchingToAVPlayer
-    );
+    return !this._suppressNativePlaybackEvents && !this.usingAVPlayer && !this._switchingToAVPlayer;
   },
 
   setPiPState(active) {
@@ -570,8 +557,6 @@ const VideoPlayer = {
     this.fallbackAttempts = 0;
     this._switchingToAVPlayer = false;
     this.avPlayerAttempted = false;
-    this.avbridgeAttempted = false;
-    this.h265webAttempted = false;
     this._emergencyStopDone = false;
 
     this.playerUIController.showRecovery();
@@ -655,10 +640,6 @@ const VideoPlayer = {
     if (this.usingAVPlayer && this.avPlayer) {
       this.avPlayer.setVolume(outputVolume);
     }
-
-    if (this.usingH265web && this.h265web) {
-      this.h265web.setVolume(outputVolume);
-    }
   },
 
   applyAudioState() {
@@ -681,7 +662,7 @@ const VideoPlayer = {
     if (
       !usesNativeAudioControls(this.video, {
         nativeControls: this.nativeTouchControls,
-        canvasPlayback: this.usingAVPlayer || this.usingH265web,
+        canvasPlayback: this.usingAVPlayer,
       })
     ) {
       this.updateVolumeUI();
@@ -747,7 +728,7 @@ const VideoPlayer = {
   supportsPlaybackRateControl() {
     const capabilities = this.getPlaybackCapabilities();
     if (capabilities.setPlaybackRate || capabilities.getPlaybackRate) return true;
-    return !this.usingAVPlayer && !this.usingH265web;
+    return !this.usingAVPlayer;
   },
 
   applyPartyControlPolicy() {
@@ -879,20 +860,12 @@ const VideoPlayer = {
   },
 
   buildEngineContext(recommendedPlayer) {
-    const hasWebCodecs = hasWebCodecsHevcSupport();
     return {
       streamType: this.currentStreamType,
       sourceType: this.sourceType,
       recommendedPlayer,
       preferAVPlayer: this.preferAVPlayer,
       avPlayerAttempted: this.avPlayerAttempted,
-      avbridgeAttempted: this.avbridgeAttempted,
-      h265webAttempted: this.h265webAttempted,
-      // `data-uhd-hevc` instead of `data-is-4k-hevc` because the JS
-      // dataset DOM mapping doesn't uppercase the segment after a
-      // digit, so `data-is-4k-hevc` reads back as `is-4kHevc` (with
-      // a literal hyphen in the key) and trips on the obvious access.
-      isUhdHevc: this.el?.dataset?.uhdHevc === "true",
       shouldPreferAVPlayerForLiveTs: this.shouldPreferAVPlayerForLiveTs(),
       preferNativeHls: isAppleWebKitBrowser(),
       mediaCapability: this.mediaCapabilityProfile,
@@ -900,10 +873,6 @@ const VideoPlayer = {
         hlsJs: isHlsJsSupported(),
         mpegts: isMpegtsSupported(),
         nativeHls: this.getNativeHlsSupport(),
-        // Both alt engines target HEVC paths only; gate them on
-        // WebCodecs availability so legacy browsers stay on AVPlayer.
-        avbridge: this.featureFlagAvbridge && hasWebCodecs,
-        h265web: this.featureFlagH265web && hasWebCodecs,
       },
     };
   },
@@ -925,7 +894,7 @@ const VideoPlayer = {
         selectionReason: extra.reason ?? this.playbackMetrics?.active?.engineReason,
       });
       this.startupPresentation?.attach({
-        native: !["avplayer", "h265web"].includes(extra.engine),
+        native: extra.engine !== ENGINE_ID.AVPLAYER,
       });
       if (extra.fallback) {
         this.playbackMetrics?.recordFallback(extra.engine, extra.reason || "fallback_codec");
@@ -1106,18 +1075,6 @@ const VideoPlayer = {
     );
   },
 
-  playWithAvbridge() {
-    return (
-      this.playbackEngineActivation?.activate(ENGINE_SELECTION.AVBRIDGE) ?? Promise.resolve(false)
-    );
-  },
-
-  playWithH265web() {
-    return (
-      this.playbackEngineActivation?.activate(ENGINE_SELECTION.H265WEB) ?? Promise.resolve(false)
-    );
-  },
-
   playWithMpegts(type = "mpegts") {
     const selection = type === "flv" ? ENGINE_SELECTION.MPEGTS_FLV : ENGINE_SELECTION.MPEGTS;
     return this.playbackEngineActivation?.activate(selection) ?? Promise.resolve(false);
@@ -1261,8 +1218,6 @@ const VideoPlayer = {
 
   getManagedPlaybackEngine() {
     if (this.usingAVPlayer && this.avPlayer) return this.avPlayer;
-    if (this.usingAvbridge && this.avbridge) return this.avbridge;
-    if (this.usingH265web && this.h265web) return this.h265web;
     return this.getNativePlaybackEngine();
   },
 

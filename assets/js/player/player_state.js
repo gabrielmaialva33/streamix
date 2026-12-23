@@ -1,6 +1,6 @@
 import { ContentType, selectStreamingMode } from "../media/streaming_config.js";
 import { parseNextEpisode } from "./next_episode.js";
-import { isIosPwaMode, readEngineFlag } from "./playback_environment.js";
+import { isIosPwaMode } from "./playback_environment.js";
 import { clientRevision } from "./playback_reasons.js";
 import { PlaybackSession } from "./playback_session.js";
 
@@ -13,7 +13,6 @@ const defaultDependencies = {
   isIosPwaMode,
   now: () => Date.now(),
   parseNextEpisode,
-  readEngineFlag,
   selectStreamingMode,
 };
 
@@ -110,8 +109,6 @@ export function createInitialPlayerState(
     playbackEngineActivation: null,
     nativeEngineActivation: null,
     avPlayerEngineActivation: null,
-    avbridgeEngineActivation: null,
-    h265webEngineActivation: null,
     mediaCapabilityProfile: null,
     playbackMetrics: deps.createPlaybackMetrics(),
 
@@ -129,16 +126,6 @@ export function createInitialPlayerState(
     avPlayerAttempted: false,
     preferAVPlayer: false,
     _switchingToAVPlayer: false,
-
-    avbridge: null,
-    usingAvbridge: false,
-    avbridgeAttempted: false,
-    featureFlagAvbridge: deps.readEngineFlag(el, "avbridge"),
-
-    h265web: null,
-    usingH265web: false,
-    h265webAttempted: false,
-    featureFlagH265web: deps.readEngineFlag(el, "h265web"),
 
     nextEpisode,
     nextEpisodeParseFailed: Boolean(serializedNextEpisode && !nextEpisode),

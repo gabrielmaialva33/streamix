@@ -6,15 +6,6 @@ import { selectEngine } from "../player/engine_selector.js";
 
 const cases = [
   {
-    name: "uses GPU HEVC engine for supported UHD VOD",
-    context: {
-      streamType: "mkv",
-      isUhdHevc: true,
-      capabilities: { avbridge: true },
-    },
-    expected: "avbridge",
-  },
-  {
     name: "honors a proven AVPlayer recommendation",
     context: { streamType: "mp4", recommendedPlayer: "avplayer" },
     expected: "avplayer",
@@ -125,15 +116,6 @@ test("engine decision explains policy precedence without attributing HLS or hard
     [
       { streamType: "hls", recommendedPlayer: "avplayer", capabilities: { hlsJs: true } },
       { engine: "hls-js", reason: "capability" },
-    ],
-    [
-      {
-        streamType: "mp4",
-        recommendedPlayer: "avplayer",
-        isUhdHevc: true,
-        capabilities: { avbridge: true },
-      },
-      { engine: "avbridge", reason: "capability" },
     ],
     [
       { streamType: "mp4", recommendedPlayer: "avplayer", avPlayerAttempted: true },

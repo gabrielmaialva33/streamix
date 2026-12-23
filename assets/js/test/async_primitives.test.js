@@ -1,29 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { AvbridgeWrapper } from "../media/avbridge_wrapper.js";
-import { H265webWrapper } from "../media/h265web_wrapper.js";
-
-for (const Wrapper of [AvbridgeWrapper, H265webWrapper]) {
-  test(`${Wrapper.name} preserves duplicate listeners, delivery order and removal during emission`, () => {
-    const wrapper = new Wrapper({ video: { style: {} }, mountEl: {} });
-    const calls = [];
-    const duplicate = () => calls.push("duplicate");
-    wrapper.on("tick", () => {
-      calls.push("first");
-      wrapper.off("tick", duplicate);
-    });
-    wrapper.on("tick", duplicate);
-    wrapper.on("tick", duplicate);
-    wrapper._emit("tick");
-    assert.deepEqual(calls, ["first", "duplicate", "duplicate"]);
-    calls.length = 0;
-    wrapper._emit("tick");
-    assert.deepEqual(calls, ["first"]);
-    wrapper.events.clear();
-    wrapper._emit("tick");
-    assert.deepEqual(calls, ["first"]);
-  });
-}
 
 test("timeouts settle once and clear deadlines after success, rejection and expiry", async () => {
   const { withTimeout } = await import("../core/async_primitives.js");

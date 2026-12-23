@@ -34,7 +34,7 @@ function normalizeId(id) {
  * Owns application-facing engine adapters and their active selection.
  *
  * Registry ownership is independent from adapter ownership. This lets the
- * registry observe AVPlayer/avbridge/h265web while their teardown is still
+ * registry observe AVPlayer while its teardown is still
  * coordinated by the hook, and fully own native/HLS/MPEG-TS adapters.
  */
 export class EngineRegistry {

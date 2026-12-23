@@ -8,8 +8,6 @@ import { ENGINE_SELECTION } from "./engine_contract.js";
 // unit-test and keeps `video_player.js` focused on lifecycle + wiring.
 //
 // Return values mirror the verbs the caller already uses:
-//   "avbridge"    -> call this.playWithAvbridge()       (preferred GPU HEVC, GIndex MKV/HEVC)
-//   "h265web"     -> call this.playWithH265web()        (alt GPU HEVC; needs SAB + COOP+COEP)
 //   "avplayer"     -> call this.tryAVPlayerFallback()
 //   "native"       -> call this.playNative()
 //   "hls-js"       -> call this.playWithHls()
@@ -31,22 +29,17 @@ const NON_NATIVE_CONTAINERS = new Set(["mkv", "avi", "wmv", "mpg", "mpeg"]);
  * @property {boolean} [avPlayerAttempted]     - true if AVPlayer fallback was already tried
  * @property {boolean} [shouldPreferAVPlayerForLiveTs] - precomputed by caller (depends on UA + contentType + streamType)
  * @property {boolean} [preferNativeHls]       - explicit Apple/WebKit native-HLS preference
- * @property {boolean} [isUhdHevc]             - server-side hint: this is a 2160p/HEVC release
- * @property {boolean} [avbridgeAttempted]   - true if avbridge was already tried for this content
- * @property {boolean} [h265webAttempted]    - true if h265web was already tried for this content
  * @property {Object}  [capabilities]          - runtime capability probes, passed in by caller
  * @property {boolean} [capabilities.hlsJs]    - isHlsJsSupported()
  * @property {boolean} [capabilities.mpegts]   - isMpegtsSupported()
  * @property {boolean} [capabilities.nativeHls] - <video>.canPlayType("application/vnd.apple.mpegurl") || "application/x-mpegURL"
- * @property {boolean} [capabilities.avbridge] - true when avbridge engine is enabled + WebCodecs HEVC available
- * @property {boolean} [capabilities.h265web]  - true when h265web engine is enabled + WebCodecs HEVC available
  */
 
 /**
  * Decide which engine the video player should use for the given context.
  *
  * @param {EngineSelectorCtx} ctx
- * @returns {"avbridge"|"h265web"|"avplayer"|"native"|"hls-js"|"mpegts"|"mpegts-flv"|"flv-unsupported"}
+ * @returns {"avplayer"|"native"|"hls-js"|"mpegts"|"mpegts-flv"|"flv-unsupported"}
  */
 export function selectEngine(ctx) {
   const {
@@ -55,9 +48,6 @@ export function selectEngine(ctx) {
     recommendedPlayer,
     preferAVPlayer,
     avPlayerAttempted,
-    avbridgeAttempted,
-    h265webAttempted,
-    isUhdHevc,
     shouldPreferAVPlayerForLiveTs,
     preferNativeHls,
     capabilities = {},
@@ -67,10 +57,6 @@ export function selectEngine(ctx) {
 
   const hlsJs = !!capabilities.hlsJs;
   const mpegts = !!capabilities.mpegts;
-  const avbridge = !!capabilities.avbridge;
-  const canTryAvbridge = avbridge && !avbridgeAttempted;
-  const h265web = !!capabilities.h265web;
-  const canTryH265web = h265web && !h265webAttempted;
   const nativeHls = !!capabilities.nativeHls;
   const canTryAVPlayer = !avPlayerAttempted;
 
@@ -92,32 +78,6 @@ export function selectEngine(ctx) {
     if (mpegts) return ENGINE_SELECTION.MPEGTS;
     if (canTryAVPlayer && shouldPreferAVPlayerForLiveTs) return ENGINE_SELECTION.AVPLAYER;
     return ENGINE_SELECTION.NATIVE;
-  }
-
-  // 4K HEVC content (2160p, HEVC/x265, "UHD") is the only place the
-  // libmedia WASM software path actually struggles in field telemetry —
-  // CPU pegs at 60-90% during decode and seeks stutter, and at 10-bit
-  // Main 10 HDR10 it refuses to demux with `open stream failed ret:-2`.
-  // The GPU paths are gated on the server-side `is_4k_hevc` hint plus
-  // an MP4/MKV container guard (HLS / TS / FLV / live still belongs on
-  // AVPlayer or mpegts.js). Previously we also required
-  // `sourceType === "gindex"` but caught a 4K HDR10 MP4 served by the
-  // Xtream provider falling through to AVPlayer → fatal, so we now
-  // accept any VOD-style container with the UHD hint.
-  const isVodContainer = streamType === "mkv" || streamType === "mp4";
-
-  if (canTryAvbridge && isUhdHevc && isVodContainer) {
-    return ENGINE_SELECTION.AVBRIDGE;
-  }
-
-  // Same target content but for the h265web engine — kept around for
-  // environments that already pay the COOP+COEP cost (so they get
-  // SharedArrayBuffer + multi-threaded HEVC decode). Off by default;
-  // flip the `feature_h265web` Application config when you wire the
-  // headers. Same `isUhdHevc` + container guard so non-4K stays on
-  // AVPlayer.
-  if (canTryH265web && isUhdHevc && isVodContainer) {
-    return ENGINE_SELECTION.H265WEB;
   }
 
   // Device Codec Memory recommendation (Netflix pattern). It is scoped to a

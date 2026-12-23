@@ -57,10 +57,8 @@ test("keeps working without storage and removes option listeners on destroy", ()
   button.dataset = { aspectMode: "native" };
   const video = fakeElement();
   const avplayerCanvas = fakeElement();
-  const h265webCanvas = fakeElement();
   const mounts = {
     "#avplayer-mount": { querySelectorAll: () => [avplayerCanvas] },
-    "#h265web-mount": { querySelectorAll: () => [h265webCanvas] },
   };
   const check = {
     classList: {
@@ -111,14 +109,13 @@ test("keeps working without storage and removes option listeners on destroy", ()
   assert.deepEqual(storageCalls, [["remove", "streamix:player:aspect"]]);
 
   button.dispatchEvent(new Event("click"));
-  assert.equal(mutationCallbacks.length, 2);
+  assert.equal(mutationCallbacks.length, 1);
   for (const callback of mutationCallbacks) {
     callback();
   }
 
   assert.equal(video.style.objectFit, "none");
   assert.equal(avplayerCanvas.style.objectFit, "none");
-  assert.equal(h265webCanvas.style.objectFit, "none");
   assert.equal(check.hidden, false);
   assert.deepEqual(storageCalls, [["remove", "streamix:player:aspect"]]);
 

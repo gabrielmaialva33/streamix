@@ -210,11 +210,11 @@ test("source failover enters recovery immediately and cannot reset budget while 
   assert.equal(hook._terminalPlaybackError, true);
 });
 
-test("avbridge waits on the shared video frame callback, like native/HLS/mpegts", (t) => {
+test("HLS waits on the shared video frame callback, like native and mpegts", (t) => {
   const { hook, productionHook } = harness(t);
   const selected = [];
   hook.startupPresentation = { attach: (options) => selected.push(options.native) };
-  productionHook.reportPlayerLifecycle.call(hook, "player_engine_selected", { engine: "avbridge" });
+  productionHook.reportPlayerLifecycle.call(hook, "player_engine_selected", { engine: "hls" });
   assert.deepEqual(selected, [true]);
   hook.recoveryGuard.destroy();
 });

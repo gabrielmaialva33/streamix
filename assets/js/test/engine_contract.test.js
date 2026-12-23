@@ -34,8 +34,6 @@ test("normalizes every selection into a bounded telemetry engine ID", () => {
     [ENGINE_SELECTION.MPEGTS, ENGINE_ID.MPEGTS],
     [ENGINE_SELECTION.MPEGTS_FLV, ENGINE_ID.MPEGTS],
     [ENGINE_SELECTION.AVPLAYER, ENGINE_ID.AVPLAYER],
-    [ENGINE_SELECTION.AVBRIDGE, ENGINE_ID.AVBRIDGE],
-    [ENGINE_SELECTION.H265WEB, ENGINE_ID.H265WEB],
     [ENGINE_SELECTION.FLV_UNSUPPORTED, ENGINE_ID.UNKNOWN],
     ["unexpected-engine", ENGINE_ID.UNKNOWN],
     [null, ENGINE_ID.UNKNOWN],
@@ -55,20 +53,16 @@ test("rejects selections outside the explicit control-flow contract", () => {
   );
 });
 
-test("derives the active canvas engine using the established runtime precedence", () => {
+test("an active AVPlayer takes precedence over the registered media-element engine", () => {
   const runtime = {
     usingAVPlayer: true,
-    usingH265web: true,
-    usingAvbridge: true,
+    mediaElementEngine: { id: ENGINE_ID.HLS },
   };
 
   assert.equal(engineIdFromRuntime(runtime), ENGINE_ID.AVPLAYER);
 
   runtime.usingAVPlayer = false;
-  assert.equal(engineIdFromRuntime(runtime), ENGINE_ID.H265WEB);
-
-  runtime.usingH265web = false;
-  assert.equal(engineIdFromRuntime(runtime), ENGINE_ID.AVBRIDGE);
+  assert.equal(engineIdFromRuntime(runtime), ENGINE_ID.HLS);
 });
 
 test("prefers the registered media-element engine over transport introspection", () => {
