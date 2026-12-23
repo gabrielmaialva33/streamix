@@ -110,6 +110,8 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ### Removed
 
+- The "Dramas curtos" tab is gone from the catalog menu. `/browse/reels` still opens by URL and the TV API
+  (`/api/v1/catalog/reels`) is unchanged.
 - Retired the classic GIndex transport, `workers.dev` endpoint pool and folder-scan workers. The production provider
   migrates in place to `:animezey`; legacy `/gindex/*` routes and `gindex_*` database columns remain only as
   compatibility names for the existing catalog and viewer history.

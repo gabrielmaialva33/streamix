@@ -15,7 +15,7 @@ defmodule StreamixWeb.Content.ReelsLiveTest do
     %{conn: log_in_user(conn, user), user: user, global: global}
   end
 
-  test "renders reel cards, category chips and the active nav tab", %{conn: conn, global: global} do
+  test "renders reel cards and category chips", %{conn: conn, global: global} do
     asia = category!(global, "[Reels] Histórias da Ásia")
     wolves = category!(global, "[Reels] Homem-lobo e Vampiro")
     asian = reel!(global, [asia], %{name: "Amor em Seul"})
@@ -25,7 +25,6 @@ defmodule StreamixWeb.Content.ReelsLiveTest do
     {:ok, view, _html} = live(conn, ~p"/browse/reels")
 
     assert page_title(view) =~ "Dramas curtos"
-    assert has_element?(view, "#browse-tab-reels.content-nav__tab--active", "Dramas curtos")
     assert has_element?(view, "#reel-category-all.category-chip--active", "Todas")
     assert has_element?(view, chip("Histórias da Ásia"), "Histórias da Ásia")
     assert has_element?(view, chip("Homem-lobo e Vampiro"), "Homem-lobo e Vampiro")
@@ -153,13 +152,13 @@ defmodule StreamixWeb.Content.ReelsLiveTest do
     refute has_element?(view, "#reels-sentinel")
   end
 
-  test "the series browse tabs link to the reels page", %{conn: conn, global: global} do
+  test "the browse tabs do not list the reels page", %{conn: conn, global: global} do
     series_content_fixture(global, %{name: "Any Show"})
 
     {:ok, view, _html} = live(conn, ~p"/browse/series")
 
-    assert has_element?(view, ~s(#browse-tab-reels[href="/browse/reels"]), "Dramas curtos")
-    refute has_element?(view, "#browse-tab-reels.content-nav__tab--active")
+    assert has_element?(view, ~s(#catalog-type-tabs a[href^="/browse/series"]))
+    refute has_element?(view, ~s(#catalog-type-tabs a[href^="/browse/reels"]))
   end
 
   test "chips keep distinct ids and full names, however the names look", %{

@@ -50,7 +50,7 @@ defmodule StreamixWeb.CatalogPolishTest do
     html = render_component(&NavigationComponents.source_tabs/1, selected: "gindex")
     assert html =~ "Catálogo:"
     assert html =~ "Google Drive"
-    html = render_component(&NavigationComponents.browse_tabs/1, selected: :reels)
+    html = render_component(&NavigationComponents.browse_tabs/1, selected: :series)
     assert html =~ ~s(aria-current="page")
     assert html =~ ~s(aria-label="Tipos do catálogo IPTV")
   end

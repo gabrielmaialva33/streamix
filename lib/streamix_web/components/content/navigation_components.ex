@@ -111,16 +111,6 @@ defmodule StreamixWeb.Content.NavigationComponents do
         count={@counts[:series]}
         selected={@selected == :series}
       />
-      <%!-- Short dramas exist only in IPTV catalogs and ignore provider/search filters. --%>
-      <.browse_tab_item
-        :if={@source != "gindex"}
-        id="browse-tab-reels"
-        href={~p"/browse/reels"}
-        icon="hero-device-phone-mobile"
-        label="Dramas curtos"
-        count={@counts[:reels]}
-        selected={@selected == :reels}
-      />
     </nav>
     <script :type={Phoenix.LiveView.ColocatedHook} name=".CatalogTabs">
       export default {
