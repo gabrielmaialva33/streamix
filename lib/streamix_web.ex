@@ -26,7 +26,7 @@ defmodule StreamixWeb do
   # revalidated on every launch so install metadata cannot stay pinned for
   # a year by Plug.Static's immutable production cache.
   def static_paths,
-    do: ~w(assets fonts images favicon.ico robots.txt avplayer vendor offline.html)
+    do: ~w(assets fonts images favicon.ico robots.txt avplayer offline.html)
 
   def router do
     quote do
