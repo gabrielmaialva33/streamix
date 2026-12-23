@@ -111,6 +111,29 @@ defmodule Streamix.Animezey.Sync.NormalizerTest do
              Normalizer.movie(%{detail | "files" => [subtitle, artwork]}, @now)
   end
 
+  test "recovers unnumbered episodes without displacing numbered ones" do
+    numbered = episode_file("z1_ep1", 1, "Episódio um")
+
+    unnumbered =
+      for {id, name} <- [{"z1_copy", "01 - Outra cópia.mkv"}, {"z1_ep2", "02 - Dois.mkv"}] do
+        id
+        |> episode_file(nil, nil)
+        |> Map.merge(%{"name" => name, "seasonNum" => nil, "path" => "/Show/S01/" <> name})
+      end
+
+    detail = %{
+      "media" => %{"mediaKey" => "tmdb:tv:1", "provider" => "tmdb", "externalId" => "1"},
+      "files" => unnumbered ++ [numbered],
+      "versions" => [%{"id" => "v", "needsSync" => true, "files" => []}]
+    }
+
+    assert {:ok, %{seasons: [%{episodes: episodes}], complete: false}} =
+             Normalizer.series(detail, @now)
+
+    assert Enum.sort(Enum.map(episodes, &{&1.episode_num, &1.gindex_path})) ==
+             [{1, "z1_ep1"}, {2, "z1_ep2"}]
+  end
+
   test "skips media with no playable file" do
     detail = %{"media" => %{"mediaKey" => "tmdb:movie:1"}, "files" => [], "versions" => []}
     assert {:error, :no_playable_files} = Normalizer.movie(detail, @now)

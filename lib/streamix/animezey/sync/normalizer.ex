@@ -3,6 +3,8 @@ defmodule Streamix.Animezey.Sync.Normalizer do
 
   import Bitwise, only: [&&&: 2]
 
+  alias Streamix.Animezey.Sync.EpisodeNumber
+
   @tmdb_image_base "https://image.tmdb.org/t/p/w500"
   @video_extensions ~w(.avi .m2ts .m4v .mkv .mov .mp4 .mpeg .mpg .ogv .ts .webm .wmv)
 
@@ -76,7 +78,8 @@ defmodule Streamix.Animezey.Sync.Normalizer do
            tmdb_miss_reason: metadata_miss_reason(media),
            tmdb_details_at: details_timestamp(media, now)
          },
-         seasons: seasons
+         seasons: seasons,
+         complete: complete?(detail)
        }}
     else
       _invalid -> {:error, :no_episode_files}
@@ -84,6 +87,14 @@ defmodule Streamix.Animezey.Sync.Normalizer do
   end
 
   def series(_detail, _now), do: {:error, :invalid_media}
+
+  @doc """
+  Whether Animezey sent every file of the title. It loads some versions on
+  demand and flags the ones it has not read from Drive yet.
+  """
+  def complete?(detail) do
+    detail |> Map.get("versions", []) |> List.wrap() |> Enum.all?(&(&1["needsSync"] != true))
+  end
 
   def stable_id(parts) do
     value = parts |> Enum.join(":") |> then(&:crypto.hash(:sha256, &1))
@@ -101,29 +112,41 @@ defmodule Streamix.Animezey.Sync.Normalizer do
   defp episodes(detail) do
     detail
     |> playable_files()
+    # A number read from a file name never takes the place of one Animezey sent.
+    |> Enum.split_with(fn {_season, file} -> is_integer(file["episodeNum"]) end)
+    |> then(fn {numbered, unnumbered} -> numbered ++ unnumbered end)
     |> Enum.reduce([], fn {version_season, file}, acc ->
-      with season when is_integer(season) and season > 0 <-
-             file["seasonNum"] || version_season || 1,
-           episode when is_integer(episode) and episode > 0 <- file["episodeNum"] do
-        attrs = %{
-          episode_id: stable_id(["episode", file["id"]]),
-          episode_num: episode,
-          title: file["episodeTitle"] || file["cleanName"] || "Episódio #{episode}",
-          name: file["name"] || file["cleanName"] || "Episódio #{episode}",
-          plot: file["episodeOverview"],
-          still_path: image_url(file["stillPath"]),
-          container_extension: extension(file),
-          gindex_path: file["id"],
-          dead_since: nil
-        }
+      case episode_position(file, version_season) do
+        {season, episode} when is_integer(season) and season > 0 and episode > 0 ->
+          attrs = %{
+            episode_id: stable_id(["episode", file["id"]]),
+            episode_num: episode,
+            title: file["episodeTitle"] || file["cleanName"] || "Episódio #{episode}",
+            name: file["name"] || file["cleanName"] || "Episódio #{episode}",
+            plot: file["episodeOverview"],
+            still_path: image_url(file["stillPath"]),
+            container_extension: extension(file),
+            gindex_path: file["id"],
+            dead_since: nil
+          }
 
-        [%{season_number: season, episode_number: episode, attrs: attrs} | acc]
-      else
-        _invalid -> acc
+          [%{season_number: season, episode_number: episode, attrs: attrs} | acc]
+
+        _invalid ->
+          acc
       end
     end)
     |> Enum.reverse()
     |> Enum.uniq_by(&{&1.season_number, &1.episode_number})
+  end
+
+  defp episode_position(%{"episodeNum" => episode} = file, version_season)
+       when is_integer(episode),
+       do: {file["seasonNum"] || version_season || 1, episode}
+
+  defp episode_position(file, version_season) do
+    with {season, episode} <- EpisodeNumber.parse(file),
+         do: {file["seasonNum"] || season || version_season || 1, episode}
   end
 
   defp playable_files(detail) do
