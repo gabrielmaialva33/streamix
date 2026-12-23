@@ -48,7 +48,7 @@ defmodule Streamix.Repo.Migrations.CreateEpgPrograms do
       "SELECT remove_compression_policy('epg_programs', if_exists => true)"
     )
 
-    # Auto-drop EPG data older than 7 days
+    # Retention: discard EPG data older than 7 days
     execute(
       "SELECT add_retention_policy('epg_programs', INTERVAL '7 days')",
       "SELECT remove_retention_policy('epg_programs', if_exists => true)"

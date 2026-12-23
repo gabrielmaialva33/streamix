@@ -7,7 +7,7 @@ No new player or direct upstream playback path is introduced: a card opens
 
 ## Operator setup
 
-Apply `20261019182926_add_provider_games.exs`, then enable the administrative
+Enable the administrative
 `games_enabled` flag for the desired Xtream provider. Owner and sync
 changesets cannot set this flag. It defaults to false.
 

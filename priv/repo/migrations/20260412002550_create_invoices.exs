@@ -27,9 +27,8 @@ defmodule Streamix.Repo.Migrations.CreateInvoices do
     create index(:invoices, [:status])
     create unique_index(:invoices, [:provider, :external_id], where: "external_id IS NOT NULL")
 
-    execute(
-      "ALTER TABLE invoices ADD CONSTRAINT invoices_status_check CHECK (status IN ('draft', 'open', 'paid', 'void', 'uncollectible'))",
-      "ALTER TABLE invoices DROP CONSTRAINT IF EXISTS invoices_status_check"
-    )
+    create constraint(:invoices, :invoices_status_check,
+             check: "status IN ('draft', 'open', 'paid', 'void', 'uncollectible')"
+           )
   end
 end

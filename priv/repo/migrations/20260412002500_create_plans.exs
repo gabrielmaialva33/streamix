@@ -20,9 +20,8 @@ defmodule Streamix.Repo.Migrations.CreatePlans do
     create unique_index(:plans, [:slug])
     create unique_index(:plans, [:stripe_price_id], where: "stripe_price_id IS NOT NULL")
 
-    execute(
-      "ALTER TABLE plans ADD CONSTRAINT plans_billing_interval_check CHECK (billing_interval IN ('day', 'week', 'month', 'year'))",
-      "ALTER TABLE plans DROP CONSTRAINT IF EXISTS plans_billing_interval_check"
-    )
+    create constraint(:plans, :plans_billing_interval_check,
+             check: "billing_interval IN ('day', 'week', 'month', 'year')"
+           )
   end
 end

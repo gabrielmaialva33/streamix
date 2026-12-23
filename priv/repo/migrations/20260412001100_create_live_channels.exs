@@ -12,7 +12,15 @@ defmodule Streamix.Repo.Migrations.CreateLiveChannels do
       add :direct_source, :text
       add :dead_since, :utc_datetime
       add :provider_id, references(:providers, on_delete: :delete_all), null: false
-      add :catalog_item_id, :bigint, null: false
+
+      # Composite: an item and its catalog row always belong to the same provider.
+      add :catalog_item_id,
+          references(:catalog_items,
+            with: [provider_id: :provider_id],
+            name: :live_channels_catalog_item_provider_fk,
+            on_delete: :delete_all
+          ),
+          null: false
 
       timestamps(type: :utc_datetime)
     end
@@ -22,23 +30,12 @@ defmodule Streamix.Repo.Migrations.CreateLiveChannels do
     create index(:live_channels, [:provider_id, :name])
     create index(:live_channels, [:dead_since], where: "dead_since IS NOT NULL")
 
-    execute(
-      "CREATE INDEX live_channels_name_trgm_idx ON live_channels USING gin (name gin_trgm_ops)",
-      "DROP INDEX live_channels_name_trgm_idx"
-    )
+    create index(:live_channels, ["name gin_trgm_ops"],
+             using: :gin,
+             name: :live_channels_name_trgm_idx
+           )
 
     create unique_index(:live_channels, [:catalog_item_id])
     create index(:live_channels, [:catalog_item_id, :provider_id])
-
-    execute(
-      """
-      ALTER TABLE live_channels
-        ADD CONSTRAINT live_channels_catalog_item_provider_fk
-        FOREIGN KEY (catalog_item_id, provider_id)
-        REFERENCES catalog_items (id, provider_id)
-        ON DELETE CASCADE
-      """,
-      "ALTER TABLE live_channels DROP CONSTRAINT IF EXISTS live_channels_catalog_item_provider_fk"
-    )
   end
 end

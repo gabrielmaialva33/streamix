@@ -1,11 +1,7 @@
-defmodule Streamix.Repo.Migrations.AddProviderGames do
+defmodule Streamix.Repo.Migrations.CreateSportsMatches do
   use Ecto.Migration
 
   def change do
-    alter table(:providers) do
-      add :games_enabled, :boolean, default: false, null: false
-    end
-
     create table(:sports_matches) do
       add :provider_id, references(:providers, on_delete: :delete_all), null: false
       add :external_key, :string, null: false

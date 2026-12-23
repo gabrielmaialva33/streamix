@@ -51,8 +51,7 @@ choice:
 
 - The web player routes any URL containing `.m3u8` to hls.js
   (`assets/js/media/stream_loader.js`); its `data-stream-type` comes from the
-  movie's `container_extension`. EmbedPlay imports now store `mp4`, and the
-  `20261012181003` migration converts existing EmbedPlay rows (reversibly).
+  movie's `container_extension`. EmbedPlay imports store `mp4`.
   With `.mp4` it selects native `<video>`.
 - On Samsung TVs the TV app's AVPlay backend enables adaptive (HLS) mode for
   `.m3u8` URLs; MP4 bytes then stall until its 20-second prepare timeout.

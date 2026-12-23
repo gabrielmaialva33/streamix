@@ -10,6 +10,15 @@ defmodule Streamix.Repo.Migrations.CreateWatchPartyTables do
       add :max_participants, :integer, null: false, default: 10
       add :settings, :map, default: %{}
       add :ended_at, :utc_datetime
+      add :ended_reason, :string
+      add :source_type, :string
+      add :source_id, :bigint
+      add :playback_state, :string, null: false, default: "paused"
+      add :playback_position, :float, null: false, default: 0.0
+      add :playback_buffering, :boolean, null: false, default: false
+      add :playback_version, :bigint, null: false, default: 0
+      add :playback_updated_at, :utc_datetime_usec
+      add :last_activity_at, :utc_datetime_usec, null: false, default: fragment("now()")
 
       timestamps(type: :utc_datetime)
     end
@@ -24,18 +33,49 @@ defmodule Streamix.Repo.Migrations.CreateWatchPartyTables do
              name: :watch_party_rooms_active_invite_idx
            )
 
-    execute(
-      "ALTER TABLE watch_party_rooms ADD CONSTRAINT watch_party_rooms_status_check CHECK (status IN ('active', 'ended'))",
-      "ALTER TABLE watch_party_rooms DROP CONSTRAINT IF EXISTS watch_party_rooms_status_check"
-    )
+    create constraint(:watch_party_rooms, :watch_party_rooms_status_check,
+             check: "status IN ('active', 'ended')"
+           )
 
     create index(:watch_party_rooms, [:catalog_item_id])
 
+    create index(:watch_party_rooms, [:status, :last_activity_at],
+             name: :watch_party_rooms_status_activity_idx
+           )
+
+    # One active room per host and content makes room creation idempotent.
+    create unique_index(:watch_party_rooms, [:host_user_id, :catalog_item_id],
+             where: "status = 'active'",
+             name: :watch_party_rooms_host_content_active_unique
+           )
+
+    create constraint(:watch_party_rooms, :watch_party_rooms_source_type_check,
+             check: """
+             source_type IS NULL OR
+             source_type IN ('live_channel', 'movie', 'episode', 'gindex', 'gindex_episode', 'torrent')
+             """
+           )
+
+    create constraint(:watch_party_rooms, :watch_party_rooms_source_ref_check,
+             check: """
+             (source_type IS NULL AND source_id IS NULL) OR
+             (source_type IS NOT NULL AND source_id IS NOT NULL AND source_id > 0)
+             """
+           )
+
+    create constraint(:watch_party_rooms, :watch_party_rooms_playback_state_check,
+             check: "playback_state IN ('playing', 'paused')"
+           )
+
+    create constraint(:watch_party_rooms, :watch_party_rooms_playback_values_check,
+             check: "playback_position >= 0 AND playback_version >= 0"
+           )
+
     # JSONB GIN for settings queries
-    execute(
-      "CREATE INDEX watch_party_rooms_settings_gin ON watch_party_rooms USING gin (settings jsonb_path_ops)",
-      "DROP INDEX IF EXISTS watch_party_rooms_settings_gin"
-    )
+    create index(:watch_party_rooms, ["settings jsonb_path_ops"],
+             using: :gin,
+             name: :watch_party_rooms_settings_gin
+           )
 
     create table(:watch_party_participants) do
       add :room_id, references(:watch_party_rooms, on_delete: :delete_all), null: false
@@ -55,10 +95,9 @@ defmodule Streamix.Repo.Migrations.CreateWatchPartyTables do
              name: :watch_party_participants_active_unique
            )
 
-    execute(
-      "ALTER TABLE watch_party_participants ADD CONSTRAINT watch_party_participants_role_check CHECK (role IN ('host', 'viewer'))",
-      "ALTER TABLE watch_party_participants DROP CONSTRAINT IF EXISTS watch_party_participants_role_check"
-    )
+    create constraint(:watch_party_participants, :watch_party_participants_role_check,
+             check: "role IN ('host', 'viewer')"
+           )
 
     # Messages — TimescaleDB hypertable (append-only time-series chat)
     create table(:watch_party_messages, primary_key: false) do
@@ -78,14 +117,9 @@ defmodule Streamix.Repo.Migrations.CreateWatchPartyTables do
 
     create index(:watch_party_messages, [:room_id, :inserted_at])
 
-    execute(
-      """
-      ALTER TABLE watch_party_messages
-      ADD CONSTRAINT watch_party_messages_type_check
-      CHECK (type IN ('text', 'reaction', 'system'))
-      """,
-      "ALTER TABLE watch_party_messages DROP CONSTRAINT IF EXISTS watch_party_messages_type_check"
-    )
+    create constraint(:watch_party_messages, :watch_party_messages_type_check,
+             check: "type IN ('text', 'reaction', 'system')"
+           )
 
     # Compress messages older than 7 days
     execute(
@@ -104,7 +138,7 @@ defmodule Streamix.Repo.Migrations.CreateWatchPartyTables do
       "SELECT remove_compression_policy('watch_party_messages', if_exists => true)"
     )
 
-    # Drop messages older than 90 days
+    # Retention: discard messages older than 90 days
     execute(
       "SELECT add_retention_policy('watch_party_messages', INTERVAL '90 days')",
       "SELECT remove_retention_policy('watch_party_messages', if_exists => true)"

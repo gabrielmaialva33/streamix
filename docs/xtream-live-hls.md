@@ -37,9 +37,8 @@ provider = Streamix.Providers.get_provider(6)
 Streamix.Providers.update_provider(provider, %{probe_live_delivery: true})
 ```
 
-The switch is cast only by the admin changeset (migration
-`20261012223018_add_probe_live_delivery_to_providers`, `boolean not null
-default false`). Turning it off returns the provider to the TS path at once
+The switch is cast only by the admin changeset (column
+`providers.probe_live_delivery`, `boolean not null default false`). Turning it off returns the provider to the TS path at once
 (cached probe decisions are keyed by provider and only used while it is on).
 
 ## The probe

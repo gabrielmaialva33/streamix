@@ -18,14 +18,10 @@ defmodule Streamix.Repo.Migrations.CreateCategories do
     create unique_index(:categories, [:provider_id, :external_id, :type])
     create index(:categories, [:provider_id, :is_adult])
 
-    execute(
-      "CREATE INDEX categories_name_trgm_idx ON categories USING gin (name gin_trgm_ops)",
-      "DROP INDEX categories_name_trgm_idx"
-    )
+    create index(:categories, ["name gin_trgm_ops"], using: :gin, name: :categories_name_trgm_idx)
 
-    execute(
-      "ALTER TABLE categories ADD CONSTRAINT categories_type_check CHECK (type IN ('live', 'vod', 'series'))",
-      "ALTER TABLE categories DROP CONSTRAINT IF EXISTS categories_type_check"
-    )
+    create constraint(:categories, :categories_type_check,
+             check: "type IN ('live', 'vod', 'series')"
+           )
   end
 end

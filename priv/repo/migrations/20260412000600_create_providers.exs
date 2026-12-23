@@ -26,7 +26,22 @@ defmodule Streamix.Repo.Migrations.CreateProviders do
       add :epg_synced_at, :utc_datetime
       add :epg_sync_interval_hours, :integer, default: 6
 
-      # Server info and GIndex
+      # `is_active` is the operator's switch. `health_status` is set and cleared
+      # automatically when playback through a provider is systematically failing,
+      # so recovery can never re-enable a provider an operator turned off.
+      add :health_status, :string, null: false, default: "healthy"
+      add :degraded_at, :utc_datetime
+      add :degraded_reason, :string
+
+      # Operator-only switches, never cast from user params. See
+      # docs/xtream-direct-playback.md, docs/xtream-live-hls.md,
+      # docs/xtream-domain-whitelist.md and docs/games-today.md.
+      add :direct_client_playback, :boolean, null: false, default: false
+      add :probe_live_delivery, :boolean, null: false, default: false
+      add :send_x_domain, :boolean, null: false, default: false
+      add :games_enabled, :boolean, null: false, default: false
+
+      # Server info and Animezey (the column keeps its GIndex-era name)
       add :server_info, :map
       add :gindex_url, :string
 
@@ -46,21 +61,32 @@ defmodule Streamix.Repo.Migrations.CreateProviders do
              name: :providers_active_catalog_idx
            )
 
-    # CHECK constraints
-    execute(
-      "ALTER TABLE providers ADD CONSTRAINT providers_visibility_check CHECK (visibility IN ('global', 'public', 'private'))",
-      "ALTER TABLE providers DROP CONSTRAINT IF EXISTS providers_visibility_check"
-    )
+    create unique_index(:providers, [:provider_type],
+             where: "provider_type = 'embedplay' AND is_system = true",
+             name: :providers_embedplay_system_unique
+           )
 
-    execute(
-      "ALTER TABLE providers ADD CONSTRAINT providers_provider_type_check CHECK (provider_type IN ('xtream', 'gindex', 'torrent'))",
-      "ALTER TABLE providers DROP CONSTRAINT IF EXISTS providers_provider_type_check"
-    )
+    create unique_index(:providers, [:url],
+             where: "provider_type = 'embed' AND is_system = true",
+             name: :providers_embed_system_url_unique
+           )
+
+    create constraint(:providers, :providers_health_status_check,
+             check: "health_status IN ('healthy', 'degraded')"
+           )
+
+    create constraint(:providers, :providers_visibility_check,
+             check: "visibility IN ('global', 'public', 'private')"
+           )
+
+    create constraint(:providers, :providers_provider_type_check,
+             check: "provider_type IN ('xtream', 'animezey', 'torrent', 'embedplay', 'embed')"
+           )
 
     # JSONB GIN indexes — query JSON fields without full table scan
-    execute(
-      "CREATE INDEX providers_server_info_gin ON providers USING gin (server_info jsonb_path_ops)",
-      "DROP INDEX IF EXISTS providers_server_info_gin"
-    )
+    create index(:providers, ["server_info jsonb_path_ops"],
+             using: :gin,
+             name: :providers_server_info_gin
+           )
   end
 end

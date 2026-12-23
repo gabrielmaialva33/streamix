@@ -271,17 +271,6 @@ defmodule Streamix.LibraryTest do
 
       assert Enum.sort(nullability) == [["content_id", "YES"], ["content_type", "YES"]]
     end
-
-    test "passes the migration safety gate without a review waiver" do
-      path = "priv/repo/migrations/20261023033608_seal_personal_library.exs"
-
-      refute File.read!(path) =~ "migration-safety: reviewed"
-      # The gate only needs PATH; nothing from the test environment reaches it.
-      env = for {name, _value} <- System.get_env(), name != "PATH", do: {name, nil}
-
-      assert {_output, 0} =
-               System.cmd("bash", ["scripts/check-migration-safety.sh", path], env: env)
-    end
   end
 
   defp columns(table) do

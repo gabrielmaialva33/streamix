@@ -47,7 +47,7 @@ defmodule Streamix.Repo.Migrations.CreateAccessLogs do
       "SELECT remove_compression_policy('access_logs', if_exists => true)"
     )
 
-    # Auto-drop data older than 90 days
+    # Retention: discard data older than 90 days
     execute(
       "SELECT add_retention_policy('access_logs', INTERVAL '90 days')",
       "SELECT remove_retention_policy('access_logs', if_exists => true)"

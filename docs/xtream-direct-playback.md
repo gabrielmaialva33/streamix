@@ -145,7 +145,7 @@ the TTL read the cache.
 
 ## Data and configuration
 
-- Migration `20261012215254_add_xtream_delivery_probe_fields`:
+- Columns:
   `providers.direct_client_playback boolean not null default false`
   (operator-only: cast by the admin changeset, never by `user_changeset/2`),
   and nullable `movies.source_ids` / `episodes.source_ids integer[]`, filled

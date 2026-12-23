@@ -11,6 +11,7 @@ defmodule Streamix.Repo.Migrations.CreateUsersTokens do
       add :user_agent, :text
       add :country, :string
       add :city, :string
+      add :library_key, :binary
       add :user_id, references(:users, on_delete: :delete_all), null: false
 
       timestamps(type: :utc_datetime, updated_at: false)

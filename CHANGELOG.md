@@ -118,6 +118,10 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ### Changed
 
+- Migrations are consolidated: every table is created in its final shape, without the later `ALTER TABLE` and
+  data-repair steps. The resulting schema is the same except for the unused `gindex_scan_roots` table, which is gone.
+  Kept migrations retain their versions, so a database already at the previous head has nothing to run. A database
+  behind that head must be recreated (`mix ecto.reset`), because the folded steps no longer exist.
 - A degraded provider's catalog stays browsable: its titles remain in listings, search, shelves and the provider
   directory instead of vanishing, and playing one fails with an explicit `:provider_degraded` error. Its copies are
   not offered as alternative sources. Only the operator switch (`is_active`) hides a catalog.

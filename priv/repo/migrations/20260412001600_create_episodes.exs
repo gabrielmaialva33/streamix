@@ -16,10 +16,18 @@ defmodule Streamix.Repo.Migrations.CreateEpisodes do
       add :still_path, :string
       add :tmdb_id, :integer
       add :tmdb_enriched, :boolean, default: false
+
+      # TMDB's own episode name. Not written into `title`, which both sync paths
+      # replace on every scan.
+      add :tmdb_title, :string
       add :gindex_path, :text
       add :gindex_url_cached, :text
       add :gindex_url_expires_at, :utc_datetime
       add :track_metadata, :jsonb
+
+      # Ids of the upstream `sources` (the `?source=N` selector), in order.
+      add :source_ids, {:array, :integer}
+      add :dead_since, :utc_datetime
       add :season_id, references(:seasons, on_delete: :delete_all), null: false
       add :catalog_item_id, references(:catalog_items, on_delete: :delete_all), null: false
 
@@ -31,5 +39,6 @@ defmodule Streamix.Repo.Migrations.CreateEpisodes do
     create unique_index(:episodes, [:season_id, :episode_id])
     create index(:episodes, [:gindex_path])
     create unique_index(:episodes, [:catalog_item_id])
+    create index(:episodes, [:dead_since], where: "dead_since IS NOT NULL")
   end
 end

@@ -5,15 +5,19 @@ defmodule Streamix.Repo.Migrations.CreateGenresAndPeople do
     create table(:genres) do
       add :name, :citext, null: false
 
+      # Canonical genres carry a stable slug and their display order. Rows
+      # without a slug are raw provider names, remapped and deleted by
+      # `Streamix.Catalog.canonicalize_genres/0`.
+      add :slug, :string
+      add :position, :integer
+
       timestamps(type: :utc_datetime)
     end
 
     create unique_index(:genres, [:name])
+    create unique_index(:genres, [:slug])
 
-    execute(
-      "CREATE INDEX genres_name_trgm_idx ON genres USING gin (name gin_trgm_ops)",
-      "DROP INDEX genres_name_trgm_idx"
-    )
+    create index(:genres, ["name gin_trgm_ops"], using: :gin, name: :genres_name_trgm_idx)
 
     create table(:people) do
       add :name, :citext, null: false
@@ -23,10 +27,7 @@ defmodule Streamix.Repo.Migrations.CreateGenresAndPeople do
 
     create unique_index(:people, [:name])
 
-    execute(
-      "CREATE INDEX people_name_trgm_idx ON people USING gin (name gin_trgm_ops)",
-      "DROP INDEX people_name_trgm_idx"
-    )
+    create index(:people, ["name gin_trgm_ops"], using: :gin, name: :people_name_trgm_idx)
 
     # Movie junction tables
     create table(:movie_genres, primary_key: false) do
@@ -46,10 +47,9 @@ defmodule Streamix.Repo.Migrations.CreateGenresAndPeople do
     create unique_index(:movie_credits, [:movie_id, :person_id, :role])
     create index(:movie_credits, [:person_id])
 
-    execute(
-      "ALTER TABLE movie_credits ADD CONSTRAINT movie_credits_role_check CHECK (role IN ('cast', 'director', 'writer', 'producer'))",
-      "ALTER TABLE movie_credits DROP CONSTRAINT IF EXISTS movie_credits_role_check"
-    )
+    create constraint(:movie_credits, :movie_credits_role_check,
+             check: "role IN ('cast', 'director', 'writer', 'producer')"
+           )
 
     # Series junction tables
     create table(:series_genres, primary_key: false) do
@@ -69,9 +69,8 @@ defmodule Streamix.Repo.Migrations.CreateGenresAndPeople do
     create unique_index(:series_credits, [:series_id, :person_id, :role])
     create index(:series_credits, [:person_id])
 
-    execute(
-      "ALTER TABLE series_credits ADD CONSTRAINT series_credits_role_check CHECK (role IN ('cast', 'director', 'writer', 'producer'))",
-      "ALTER TABLE series_credits DROP CONSTRAINT IF EXISTS series_credits_role_check"
-    )
+    create constraint(:series_credits, :series_credits_role_check,
+             check: "role IN ('cast', 'director', 'writer', 'producer')"
+           )
   end
 end

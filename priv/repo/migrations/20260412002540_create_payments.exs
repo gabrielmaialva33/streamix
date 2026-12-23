@@ -24,9 +24,8 @@ defmodule Streamix.Repo.Migrations.CreatePayments do
     create index(:payments, [:status])
     create unique_index(:payments, [:provider, :external_id], where: "external_id IS NOT NULL")
 
-    execute(
-      "ALTER TABLE payments ADD CONSTRAINT payments_status_check CHECK (status IN ('pending', 'paid', 'failed', 'refunded', 'canceled'))",
-      "ALTER TABLE payments DROP CONSTRAINT IF EXISTS payments_status_check"
-    )
+    create constraint(:payments, :payments_status_check,
+             check: "status IN ('pending', 'paid', 'failed', 'refunded', 'canceled')"
+           )
   end
 end

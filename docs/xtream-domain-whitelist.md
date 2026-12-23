@@ -11,8 +11,7 @@ hostname only, without scheme, port or path. Invalid overrides suppress the
 header. The application wires the endpoint host into the domain policy at
 startup; restart after changing environment configuration.
 
-After applying `20261019174838_add_send_x_domain_to_providers`, an operator
-can enable a provider through the existing administrative facade:
+An operator can enable a provider through the existing administrative facade:
 
 ```elixir
 provider = Streamix.Providers.get_provider!(provider_id)

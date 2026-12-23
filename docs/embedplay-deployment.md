@@ -67,9 +67,8 @@ enrichment fix before allowing the paused queue to resume.
 
 ## Playback validation and catalog
 
-Follow [the one-movie import](embedplay-catalog.md) first. Run the
-`20261012181003` migration so existing EmbedPlay movies hint `mp4` to the web
-player. Test the signed `video.mp4` URL with a real browser and the TV app,
+Follow [the one-movie import](embedplay-catalog.md) first. Imported
+movies hint `mp4` to the web player. Test the signed `video.mp4` URL with a real browser and the TV app,
 including the initial load, seeking, and a pause long enough to release the
 connection; for an HLS source, test the `master.m3u8` gateway with a real HLS
 player, including segment loading and seeking. Keep all signed URLs in private

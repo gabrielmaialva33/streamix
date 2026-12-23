@@ -23,9 +23,8 @@ defmodule Streamix.Repo.Migrations.CreateSubscriptions do
              name: :subscriptions_active_idx
            )
 
-    execute(
-      "ALTER TABLE subscriptions ADD CONSTRAINT subscriptions_status_check CHECK (status IN ('active', 'expired', 'canceled', 'pending'))",
-      "ALTER TABLE subscriptions DROP CONSTRAINT IF EXISTS subscriptions_status_check"
-    )
+    create constraint(:subscriptions, :subscriptions_status_check,
+             check: "status IN ('active', 'expired', 'canceled', 'pending')"
+           )
   end
 end

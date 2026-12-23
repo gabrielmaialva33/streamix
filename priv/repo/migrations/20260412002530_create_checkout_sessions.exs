@@ -26,9 +26,8 @@ defmodule Streamix.Repo.Migrations.CreateCheckoutSessions do
              where: "external_id IS NOT NULL"
            )
 
-    execute(
-      "ALTER TABLE checkout_sessions ADD CONSTRAINT checkout_sessions_status_check CHECK (status IN ('pending', 'open', 'completed', 'expired', 'canceled', 'failed'))",
-      "ALTER TABLE checkout_sessions DROP CONSTRAINT IF EXISTS checkout_sessions_status_check"
-    )
+    create constraint(:checkout_sessions, :checkout_sessions_status_check,
+             check: "status IN ('pending', 'open', 'completed', 'expired', 'canceled', 'failed')"
+           )
   end
 end

@@ -35,8 +35,8 @@ defmodule Streamix.Iptv.RankedSearch do
   by score desc then rating desc then name asc. Callers finish with a
   single `Repo.all/1`.
 
-  Requires `pg_trgm` and `unaccent` extensions — see the corresponding
-  migrations under `priv/repo/migrations/`.
+  Requires `pg_trgm` and `unaccent` extensions — see the
+  `create_extensions` migration under `priv/repo/migrations/`.
   """
 
   import Ecto.Query

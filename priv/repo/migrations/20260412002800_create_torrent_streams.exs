@@ -15,6 +15,10 @@ defmodule Streamix.Repo.Migrations.CreateTorrentStreams do
       add :codec, :string
       add :audio_track, :string
       add :container, :string
+
+      # Quality warnings parsed from BR release titles: "unofficial_dub" and
+      # "cam". Flagged releases stay playable but rank behind clean ones.
+      add :release_flags, {:array, :string}, null: false, default: []
       add :size_bytes, :bigint
 
       # Health snapshot. seeders is the working metric; refreshed by

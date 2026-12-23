@@ -223,7 +223,7 @@ defmodule Streamix.Iptv.Sync.Series.SeasonsEpisodes do
     # All three steps run in one transaction: a crash between the SELECT
     # and the DELETE used to leak orphaned `catalog_items` rows that the
     # nightly cleanup then had to chase. With the FK now CASCADE-on-delete
-    # (see migration 20260603134943), removing the catalog_item row is
+    # (see the `create_episodes` migration), removing the catalog_item row is
     # also what kills the episode row, so we collect IDs first and then
     # let the CASCADE do the rest.
     Repo.transaction(fn ->
