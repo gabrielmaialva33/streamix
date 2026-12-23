@@ -6,6 +6,7 @@ defmodule Streamix.Iptv.Content.AnimezeyIngest do
   require Logger
 
   alias Streamix.Iptv.{CatalogItem, CatalogItemRedirect, Episode, Movie, Season, Series}
+  alias Streamix.Iptv.Content.AnimezeySyncItem
   alias Streamix.Iptv.Sync.Helpers
   alias Streamix.Repo
   alias Streamix.WatchParty
@@ -41,37 +42,116 @@ defmodule Streamix.Iptv.Content.AnimezeyIngest do
       when is_integer(provider_id) and provider_id > 0 and is_map(content) do
     Repo.transact(fn ->
       series = upsert_series_record(provider_id, Map.fetch!(content, :series))
-      episode_count = sync_seasons(series, Map.fetch!(content, :seasons), provider_id, now)
+      seasons = Map.fetch!(content, :seasons)
+      episode_count = sync_seasons(series, seasons, provider_id, now)
+      if content[:complete] != false, do: hide_unlisted_episodes(series.id, seasons, now)
       {:ok, episode_count}
     end)
   end
 
-  @spec mark_stale(pos_integer(), String.t() | DateTime.t()) :: {:ok, map()} | {:error, term()}
+  # Quarantine lapses after seven days (`VodAvailability`), which suits a file
+  # that may come back but not one Animezey stopped listing: it would return to
+  # the catalog unplayable. Only reading the title again clears `dead_since`
+  # here, so every sync renews marks older than this.
+  @renew_dead_after_days 3
+
+  # A title can slip between two pages while the listing shifts, so one missed
+  # sync does not hide it.
+  @unseen_grace_days 2
+
+  @doc """
+  Hides every file Animezey no longer lists, once a sync has read all categories.
+
+  Returns `{:ok, :held}` without hiding anything when a category came back much
+  smaller than before.
+  """
+  @spec mark_stale(pos_integer(), String.t() | DateTime.t()) ::
+          {:ok, map() | :held} | {:error, term()}
   def mark_stale(provider_id, sync_started_at)
       when is_integer(provider_id) and provider_id > 0 do
     with {:ok, cutoff} <- sync_cutoff(sync_started_at) do
-      Repo.transact(fn ->
-        {movies, _} =
-          from(movie in Movie,
-            where:
-              movie.provider_id == ^provider_id and not is_nil(movie.gindex_path) and
-                movie.updated_at < ^cutoff and is_nil(movie.dead_since)
-          )
-          |> Repo.update_all(set: [dead_since: cutoff])
-
-        {episodes, _} =
-          from(episode in Episode,
-            join: season in assoc(episode, :season),
-            join: series in assoc(season, :series),
-            where:
-              series.provider_id == ^provider_id and not is_nil(episode.gindex_path) and
-                episode.updated_at < ^cutoff and is_nil(episode.dead_since)
-          )
-          |> Repo.update_all(set: [dead_since: cutoff])
-
-        {:ok, %{movies: movies, episodes: episodes}}
-      end)
+      if AnimezeySyncItem.complete?(provider_id, cutoff) do
+        do_mark_stale(provider_id, cutoff)
+      else
+        Logger.warning("[Animezey Ingest] a category shrank by more than half; nothing hidden")
+        {:ok, :held}
+      end
     end
+  end
+
+  defp do_mark_stale(provider_id, cutoff) do
+    now = DateTime.utc_now(:second)
+
+    Repo.transact(fn ->
+      {movies, _} =
+        from(movie in Movie,
+          as: :content,
+          where: movie.provider_id == ^provider_id and not is_nil(movie.gindex_path),
+          where: is_nil(movie.dead_since) and movie.updated_at < ^cutoff,
+          where: not exists(listed("movie", provider_id, cutoff, :stream_id))
+        )
+        |> Repo.update_all(set: [dead_since: now])
+
+      {episodes, _} =
+        from(episode in Episode,
+          join: season in assoc(episode, :season),
+          join: series in assoc(season, :series),
+          as: :content,
+          where: series.provider_id == ^provider_id and not is_nil(episode.gindex_path),
+          where: is_nil(episode.dead_since) and episode.updated_at < ^cutoff,
+          where: not exists(listed("series", provider_id, cutoff, :series_id))
+        )
+        |> Repo.update_all(set: [dead_since: now])
+
+      renew_dead(provider_id, now)
+      AnimezeySyncItem.forget_old(provider_id, now)
+
+      {:ok, %{movies: movies, episodes: episodes}}
+    end)
+  end
+
+  defp listed(kind, provider_id, cutoff, id_field) do
+    seen_after = DateTime.add(cutoff, -@unseen_grace_days, :day)
+
+    from(item in AnimezeySyncItem,
+      where:
+        item.provider_id == ^provider_id and item.kind == ^kind and
+          item.external_id == field(parent_as(:content), ^id_field) and
+          item.last_seen_at >= ^seen_after,
+      select: 1
+    )
+    |> subquery()
+  end
+
+  defp renew_dead(provider_id, now) do
+    limit = DateTime.add(now, -@renew_dead_after_days, :day)
+
+    from(movie in Movie,
+      where: movie.provider_id == ^provider_id and not is_nil(movie.gindex_path),
+      where: movie.dead_since < ^limit
+    )
+    |> Repo.update_all(set: [dead_since: now])
+
+    from(episode in Episode,
+      join: season in assoc(episode, :season),
+      join: series in assoc(season, :series),
+      where: series.provider_id == ^provider_id and not is_nil(episode.gindex_path),
+      where: episode.dead_since < ^limit
+    )
+    |> Repo.update_all(set: [dead_since: now])
+  end
+
+  # The title was just read in full, so a stored file it did not list is gone.
+  defp hide_unlisted_episodes(series_id, seasons, now) do
+    listed_ids =
+      for %{episodes: episodes} <- seasons, episode <- episodes, do: episode.episode_id
+
+    from(episode in Episode,
+      join: season in assoc(episode, :season),
+      where: season.series_id == ^series_id and not is_nil(episode.gindex_path),
+      where: episode.episode_id not in ^listed_ids
+    )
+    |> Repo.update_all(set: [dead_since: now])
   end
 
   defp sync_cutoff(%DateTime{} = cutoff), do: {:ok, cutoff}

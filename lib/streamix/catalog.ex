@@ -203,6 +203,18 @@ defmodule Streamix.Catalog do
     to: Streamix.Iptv.Content.AnimezeyIngest,
     as: :mark_stale
 
+  defdelegate known_animezey_items(provider_id, category, media_keys),
+    to: Streamix.Iptv.Content.AnimezeySyncItem,
+    as: :known
+
+  defdelegate touch_animezey_items(provider_id, category, media_keys, now),
+    to: Streamix.Iptv.Content.AnimezeySyncItem,
+    as: :touch
+
+  defdelegate record_animezey_item(provider_id, attrs, now),
+    to: Streamix.Iptv.Content.AnimezeySyncItem,
+    as: :record
+
   defdelegate sync_series_details(series), to: Streamix.Iptv.Sync
   defdelegate list_games(user_id, opts \\ []), to: Streamix.Iptv.Games, as: :list
 
