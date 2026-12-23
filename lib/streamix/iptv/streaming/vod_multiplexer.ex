@@ -35,6 +35,14 @@ defmodule Streamix.Iptv.Streaming.VodMultiplexer do
   # gives up on its own by its 25 s deadline, so this only fires if it died
   # without saying so.
   @stall_timeout 28_000
+  # How long a viewer waits for a provider connection before giving up. The
+  # connections are usually held by this same viewer's readahead, or by blocks
+  # left behind by a seek, and each comes back within one block's download.
+  @default_slot_wait_ms 10_000
+  # Longer than a failed `BlockFetcher` lingers, so a retry gets a new attempt.
+  @slot_retry_ms 250
+  # The provider's own refusal is remembered for a few seconds upstream of here.
+  @rate_limit_retry_ms 1_000
 
   @doc "Size of one cache block, in bytes."
   @spec block_size() :: pos_integer()
@@ -401,7 +409,32 @@ defmodule Streamix.Iptv.Streaming.VodMultiplexer do
   # fetcher already finished, `{:stream, ref, received}` while it is still
   # downloading. The resource length comes back with it — for a block in
   # flight, as soon as the upstream's response headers arrive.
+  #
+  # Waits when every provider connection is taken. Giving up at once cut the
+  # response short of the bytes it had promised, which `<video>` treats as a
+  # fatal network error in the middle of the movie.
   defp open_block(key, index, url, opts) do
+    wait_ms = Application.get_env(:streamix, :vod_slot_wait_ms, @default_slot_wait_ms)
+    open_block(key, index, url, opts, System.monotonic_time(:millisecond) + wait_ms)
+  end
+
+  defp open_block(key, index, url, opts, deadline) do
+    result = try_open_block(key, index, url, opts)
+    retry_ms = slot_retry_ms(result)
+
+    if retry_ms && System.monotonic_time(:millisecond) + retry_ms < deadline do
+      Process.sleep(retry_ms)
+      open_block(key, index, url, opts, deadline)
+    else
+      result
+    end
+  end
+
+  defp slot_retry_ms({:error, :capacity_exhausted}), do: @slot_retry_ms
+  defp slot_retry_ms({:error, {:unexpected_status, 429}}), do: @rate_limit_retry_ms
+  defp slot_retry_ms(_result), do: nil
+
+  defp try_open_block(key, index, url, opts) do
     block_key = {key, index}
 
     case BlockStore.read(block_key) do

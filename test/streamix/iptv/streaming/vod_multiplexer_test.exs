@@ -394,7 +394,12 @@ defmodule Streamix.Iptv.Streaming.VodMultiplexerTest do
       # the provider reports, so exhausting it means pinning the ceiling.
       previous_ceiling = Application.get_env(:streamix, :vod_connection_ceiling)
       Application.put_env(:streamix, :vod_connection_ceiling, 1)
-      on_exit(fn -> restore(:vod_connection_ceiling, previous_ceiling) end)
+      Application.put_env(:streamix, :vod_slot_wait_ms, 0)
+
+      on_exit(fn ->
+        restore(:vod_connection_ceiling, previous_ceiling)
+        Application.delete_env(:streamix, :vod_slot_wait_ms)
+      end)
 
       ProviderRuntime.put_capabilities(provider_id, %ProviderCapabilities{
         authenticated?: true,
@@ -416,6 +421,51 @@ defmodule Streamix.Iptv.Streaming.VodMultiplexerTest do
       assert conn.resp_body == "fallback"
 
       ProviderRuntime.release(held)
+    end
+  end
+
+  describe "waiting for a provider connection" do
+    setup do
+      previous = Application.get_env(:streamix, :vod_connection_ceiling)
+      Application.put_env(:streamix, :vod_connection_ceiling, 1)
+      on_exit(fn -> restore(:vod_connection_ceiling, previous) end)
+    end
+
+    test "a block needed now is served once the connection comes back" do
+      {:ok, port} = start_stub(:counters.new(1, [:atomics]))
+      {:ok, held} = ProviderRuntime.acquire(7_401, :vod)
+      Process.send_after(self(), :release, 400)
+
+      viewer =
+        Task.async(fn ->
+          pipe(conn(:get, "/proxy"), "http://127.0.0.1:#{port}/movie.mp4",
+            provider_id: 7_401,
+            content_id: 1
+          )
+        end)
+
+      assert_receive :release, 2_000
+      assert Task.yield(viewer, 0) == nil
+      ProviderRuntime.release(held)
+
+      # With one connection, the readahead competes with the viewer at every
+      # block, and the whole movie still arrives.
+      conn = Task.await(viewer, 10_000)
+      assert conn.status == 206
+      assert conn.resp_body == expected_body()
+    end
+
+    test "a provider that refuses one request too many is asked again" do
+      requests = :counters.new(1, [:atomics])
+      {:ok, port} = start_plug(__MODULE__.BusyPlug, requests: requests)
+
+      conn =
+        conn(:get, "/proxy")
+        |> Plug.Conn.put_req_header("range", "bytes=0-#{@block_size - 1}")
+        |> pipe("http://127.0.0.1:#{port}/busy.mp4", provider_id: 7_402, content_id: 1)
+
+      assert conn.status == 206
+      assert conn.resp_body == binary_part(expected_body(), 0, @block_size)
     end
   end
 
@@ -717,6 +767,36 @@ defmodule Streamix.Iptv.Streaming.VodMultiplexerTest do
 
         _ ->
           send_resp(conn, 200, body)
+      end
+    end
+  end
+
+  defmodule BusyPlug do
+    @moduledoc false
+
+    import Plug.Conn
+
+    @body_size 4_096
+
+    def init(opts), do: opts
+
+    # Answers the first ranged request with 429, the way a panel does while the
+    # account is at its connection limit.
+    def call(conn, opts) do
+      body = for index <- 0..(@body_size - 1), into: <<>>, do: <<rem(index, 256)>>
+      requests = Keyword.fetch!(opts, :requests)
+
+      with ["bytes=" <> spec] <- get_req_header(conn, "range"),
+           :ok <- :counters.add(requests, 1, 1),
+           true <- :counters.get(requests, 1) > 1 do
+        [range_start, range_end] = spec |> String.split("-") |> Enum.map(&String.to_integer/1)
+
+        conn
+        |> put_resp_header("content-range", "bytes #{range_start}-#{range_end}/#{@body_size}")
+        |> send_resp(206, binary_part(body, range_start, range_end - range_start + 1))
+      else
+        [] -> conn |> put_resp_content_type("video/mp4") |> send_resp(200, body)
+        false -> send_resp(conn, 429, "")
       end
     end
   end
