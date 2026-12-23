@@ -313,6 +313,9 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ### Fixed
 
+- Movies no longer stop with a network error when every provider connection is busy. The next block now waits up to 10 s
+  for a connection (or for the provider to stop answering 429) instead of cutting the response, and the player reconnects
+  up to three times where the movie dropped before it shows an error.
 - An Animezey title whose file id changed plays again: the title is read once more on play and the whole series is
   updated with it. A file that is really gone leaves the catalog, and the player says the file is unavailable instead
   of blaming its format.

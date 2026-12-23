@@ -32,6 +32,12 @@ export const NATIVE_METADATA_PROBE_TIMEOUT_MS = 5_000;
 const MEDIA_ERR_NETWORK = 2;
 const MEDIA_PROBE_TIMEOUT_MS = 5_000;
 
+// Waits before each reconnection of a movie whose connection dropped.
+export const NATIVE_RECONNECT_DELAYS_MS = Object.freeze([1_000, 3_000, 6_000]);
+const RECONNECT_READY_TIMEOUT_MS = 15_000;
+// Playback past the drop that earns the full set of reconnections again.
+const RECONNECT_STABLE_SECONDS = 30;
+
 export const NATIVE_ENGINE_ACTIVATION_HOST_METHODS = Object.freeze([
   ...PLAYBACK_ENGINE_ACTIVATION_HOST_METHODS,
   "getContentType",
@@ -114,6 +120,8 @@ export class NativeEngineActivation {
     this.errorVideo = null;
     this.activationListeners = new Set();
     this.metadataProbeCancel = null;
+    this.reconnectTimer = null;
+    this.reconnect = null;
   }
 
   get id() {
@@ -144,6 +152,7 @@ export class NativeEngineActivation {
     // Whether this activation ever showed a frame: before that, any failure of
     // a progressive VOD earns one AVPlayer attempt.
     this.framePresented = false;
+    this.reconnect = null;
     const resumeTime = this.host.takeResumeTime();
     this.logger.info("Playing with native video element, url:", url);
     // Inline playback uses the same gesture chrome on every device. Safari's
@@ -196,8 +205,12 @@ export class NativeEngineActivation {
         return;
       }
 
+      if (this.tryReconnect(request)) return;
+
       const reason =
-        video.error?.code === MEDIA_ERR_NETWORK ? "network_error" : "fatal_media_error";
+        this.reconnect?.pending || video.error?.code === MEDIA_ERR_NETWORK
+          ? "network_error"
+          : "fatal_media_error";
       let message = this.resolveMediaError(video.error);
       if (message == null) return;
       video.removeEventListener("error", errorHandler);
@@ -214,6 +227,16 @@ export class NativeEngineActivation {
     this.detachErrorHandler();
     this.errorHandler = errorHandler;
     this.errorVideo = video;
+
+    // Chrome pauses the element before it reports a fatal error, so `paused`
+    // cannot tell a viewer's pause from a dropped connection.
+    this.wantsPlayback = true;
+    this.listen(video, "play", () => {
+      this.wantsPlayback = true;
+    });
+    this.listen(video, "pause", () => {
+      if (!video.error) this.wantsPlayback = false;
+    });
 
     this.listenOnce(video, "playing", playHandler);
     video.addEventListener("error", errorHandler);
@@ -402,6 +425,11 @@ export class NativeEngineActivation {
     return active;
   }
 
+  listen(video, event, handler) {
+    this.activationListeners.add(() => video.removeEventListener(event, handler));
+    video.addEventListener(event, handler);
+  }
+
   listenOnce(video, event, callback) {
     const dispose = () => {
       video.removeEventListener(event, handler);
@@ -417,8 +445,12 @@ export class NativeEngineActivation {
 
   cancelBackgroundWork() {
     for (const dispose of this.activationListeners) dispose();
+    this.activationListeners.clear();
     this.detachErrorHandler();
     this.cancelAudioCheck();
+    this.deps.timerApi.clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = null;
+    this.reconnect = null;
     this.metadataProbeCancel?.();
     this.metadataProbeCancel = null;
   }
@@ -484,8 +516,82 @@ export class NativeEngineActivation {
     );
   }
 
+  /**
+   * Picks a movie up where its connection dropped.
+   *
+   * `<video>` never retries on its own: one cut response ends playback, although
+   * asking again a moment later works. While reconnecting, every error counts
+   * as a failed attempt, because a source that answers 503 is reported with the
+   * code of an unsupported format.
+   */
+  tryReconnect({ sessionId, url }) {
+    const video = this.host.getVideo();
+    const dropped = this.reconnect?.pending || video.error?.code === MEDIA_ERR_NETWORK;
+    if (!dropped || !this.framePresented || this.host.getContentType() !== "vod") return false;
+
+    if (!this.reconnect?.pending) {
+      const position = video.currentTime;
+      const recovered =
+        !this.reconnect || position > this.reconnect.position + RECONNECT_STABLE_SECONDS;
+      this.reconnect = {
+        attempts: recovered ? 0 : this.reconnect.attempts,
+        pending: true,
+        position,
+      };
+    }
+
+    const delay = NATIVE_RECONNECT_DELAYS_MS[this.reconnect.attempts];
+    if (delay === undefined) return false;
+
+    this.reconnect.attempts += 1;
+    this.trace("native_reconnect", sessionId, { attempt: this.reconnect.attempts });
+    this.host.getPresentation()?.showLoading();
+    this.deps.timerApi.clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = this.deps.timerApi.setTimeout(() => {
+      this.reconnectTimer = null;
+      return this.reloadAtDrop(sessionId, url);
+    }, delay);
+    return true;
+  }
+
+  async reloadAtDrop(sessionId, url) {
+    const drop = this.reconnect;
+    const { attempts } = drop;
+    // A later error starts another attempt, which takes over from this one.
+    const isCurrent = () =>
+      this.host.isSessionCurrent(sessionId) &&
+      this.reconnect === drop &&
+      drop.attempts === attempts;
+    if (!isCurrent()) return;
+
+    const video = this.host.getVideo();
+    const nativeEngine = this.host.getNativePlaybackEngine();
+    nativeEngine.load(url);
+    await this.deps.waitForNativeReady({
+      video,
+      isCurrent,
+      timeoutMs: RECONNECT_READY_TIMEOUT_MS,
+    });
+    if (!isCurrent() || video.error) return;
+
+    await this.deps.waitForNativeSeek({ video, targetTime: drop.position, isCurrent });
+    if (!isCurrent() || video.error) return;
+
+    try {
+      if (this.wantsPlayback) await nativeEngine.play();
+    } catch (error) {
+      if (!isCurrent()) return;
+      if (error?.name !== "NotAllowedError") return;
+      this.host.getPresentation()?.showAutoplayBlocked?.();
+    }
+    if (!isCurrent()) return;
+
+    drop.pending = false;
+    this.host.getPresentation()?.hideLoading();
+  }
+
   resolveMediaError(error) {
-    const code = mediaErrorCode(error);
+    const code = this.reconnect?.pending ? "media_network" : mediaErrorCode(error);
     this.host.recordPlaybackError(code);
 
     if (code === "media_network") return NATIVE_PLAYBACK_MESSAGES.NETWORK;

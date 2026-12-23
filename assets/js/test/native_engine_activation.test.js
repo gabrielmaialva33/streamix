@@ -7,6 +7,7 @@ import {
   createNativeEngineActivation,
   NATIVE_ENGINE_ACTIVATION_HOST_METHODS,
   NATIVE_PLAYBACK_MESSAGES,
+  NATIVE_RECONNECT_DELAYS_MS,
 } from "../player/native_engine_activation.js";
 import { clock } from "./support/playback_clock.js";
 
@@ -358,6 +359,81 @@ test("background work is cancellable and skips stale sessions", async () => {
   state.sessionId += 1;
   await timerApi.fire(2000);
   assert.equal(calls.audioProbes, 0, "a superseded session never loads the probe");
+});
+
+test("a movie whose connection drops resumes where it stopped", async () => {
+  const { activation, calls, flush, request, timerApi, video } = createHarness();
+  activation.activate(request());
+  await flush();
+  video.dispatchEvent(new Event("playing"));
+  video.currentTime = 600;
+  // Chrome's order: paused already set, the error, then the pause event.
+  video.paused = true;
+  video.error = { code: 2 };
+  video.dispatchEvent(new Event("error"));
+  video.dispatchEvent(new Event("pause"));
+  assert.deepEqual(calls.errors, []);
+
+  // The source is still refusing: reported as an unsupported format.
+  video.error = { code: 4 };
+  await timerApi.fire(NATIVE_RECONNECT_DELAYS_MS[0]);
+  video.currentTime = 0;
+  video.dispatchEvent(new Event("error"));
+  assert.equal(calls.tryAVPlayer, 0);
+
+  video.error = null;
+  await timerApi.fire(NATIVE_RECONNECT_DELAYS_MS[1]);
+  assert.equal(calls.loaded.length, 3);
+  assert.equal(calls.presentation.filter((entry) => entry === "waitSeek:600").length, 1);
+  assert.equal(video.playCalls, 2);
+  assert.equal(calls.presentation.at(-1), "hideLoading");
+  assert.deepEqual(calls.errors, []);
+  assert.deepEqual(calls.recorded, []);
+});
+
+test("a movie the viewer had paused reconnects without playing", async () => {
+  const { activation, flush, request, timerApi, video } = createHarness();
+  activation.activate(request());
+  await flush();
+  video.dispatchEvent(new Event("playing"));
+  video.currentTime = 600;
+  video.paused = true;
+  video.dispatchEvent(new Event("pause"));
+  video.error = { code: 2 };
+  video.dispatchEvent(new Event("error"));
+  video.error = null;
+  await timerApi.fire(NATIVE_RECONNECT_DELAYS_MS[0]);
+  assert.equal(video.currentTime, 600);
+  assert.equal(video.playCalls, 1);
+});
+
+test("a source that stays down ends in a network error", async () => {
+  const { activation, calls, flush, request, timerApi, video } = createHarness();
+  activation.activate(request());
+  await flush();
+  video.dispatchEvent(new Event("playing"));
+  video.currentTime = 600;
+  video.error = { code: 2 };
+  video.dispatchEvent(new Event("error"));
+  video.error = { code: 4 };
+  for (const delay of NATIVE_RECONNECT_DELAYS_MS) {
+    await timerApi.fire(delay);
+    video.dispatchEvent(new Event("error"));
+  }
+  assert.deepEqual(calls.errors, [NATIVE_PLAYBACK_MESSAGES.NETWORK]);
+  assert.equal(calls.tryAVPlayer, 0);
+});
+
+test("leaving the title cancels a pending reconnection", async () => {
+  const { activation, calls, flush, request, timerApi, video } = createHarness();
+  activation.activate(request());
+  await flush();
+  video.dispatchEvent(new Event("playing"));
+  video.error = { code: 2 };
+  video.dispatchEvent(new Event("error"));
+  activation.destroy();
+  await timerApi.fire(NATIVE_RECONNECT_DELAYS_MS[0]);
+  assert.equal(calls.loaded.length, 1);
 });
 
 test("a missing file is not reported as an unsupported format", async () => {
