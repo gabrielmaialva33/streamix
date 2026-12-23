@@ -316,8 +316,9 @@ config :streamix, Oban,
        {"10 */4 * * *", Streamix.Workers.SyncGlobalProviderWorker},
        # Guides of every active Xtream provider, not only the one a page shows.
        {"40 * * * *", Streamix.Workers.SyncDueEpgWorker},
-       # Sync Animezey providers daily at 3 AM
-       {"0 3 * * *", Streamix.Workers.SyncAnimezeyProviderWorker},
+       # Sync Animezey every 6 hours. Unchanged titles cost no request of their
+       # own, so a run is about one request per 100 titles.
+       {"0 3,9,15,21 * * *", Streamix.Workers.SyncAnimezeyProviderWorker},
        # Reconcile durable Animezey cursors after a release/container replacement.
        {"@reboot", Streamix.Workers.SyncAnimezeyProviderWorker},
        # TMDB lookup for freshly-ingested animezey rows (poster + tmdb_id).

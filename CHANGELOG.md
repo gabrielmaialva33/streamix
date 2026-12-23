@@ -118,6 +118,9 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ### Changed
 
+- The Animezey sync reads a title's files only when its listing entry changed, so a run over an unchanged catalog costs
+  about 180 requests instead of about 18,000. It runs every 6 hours, newest titles first, and every title is still read
+  again within 60 days.
 - Migrations are consolidated: every table is created in its final shape, without the later `ALTER TABLE` and
   data-repair steps. The resulting schema is the same except for the unused `gindex_scan_roots` table, which is gone.
   Kept migrations retain their versions, so a database already at the previous head has nothing to run. A database

@@ -214,7 +214,7 @@ API surfaces under `/api/v1`:
 | `CleanupOrphanedDataWorker` | daily at 02:00                 | `default`        |
 | `SyncAllProvidersWorker`    | every 6h                       | `sync`           |
 | `SyncGlobalProviderWorker`  | every 4h                       | `sync`           |
-| `SyncAnimezeyProviderWorker` | daily at 03:00, and at boot    | `animezey_sync`  |
+| `SyncAnimezeyProviderWorker` | every 6h from 03:00, and at boot | `animezey_sync`  |
 | `SyncEpgWorker`             | on demand                      | `sync`           |
 | `SyncDueEpgWorker`          | hourly at :40                  | `sync`           |
 | `SyncSeriesDetailsWorker`   | on demand                      | `series_details` |
