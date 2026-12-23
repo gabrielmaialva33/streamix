@@ -156,6 +156,7 @@ function createHarness({ state: stateOverrides = {}, hostOverrides = {}, deps = 
     host,
     logger: silentLogger,
     dependencies: {
+      isMediaMissing: async () => Boolean(state.mediaMissing),
       buildNativePlaybackSnapshot: () => ({ ready_state: video.readyState }),
       configureNativePlaybackElement: (element, options) =>
         calls.configured.push([element, options]),
@@ -359,7 +360,30 @@ test("background work is cancellable and skips stale sessions", async () => {
   assert.equal(calls.audioProbes, 0, "a superseded session never loads the probe");
 });
 
-test("media errors map to messages and unsupported VOD formats try AVPlayer first", () => {
+test("a missing file is not reported as an unsupported format", async () => {
+  for (const [missing, message] of [
+    [true, NATIVE_PLAYBACK_MESSAGES.UNAVAILABLE],
+    [false, NATIVE_PLAYBACK_MESSAGES.UNSUPPORTED],
+  ]) {
+    const harness = createHarness({ state: { avPlayerAttempted: true, mediaMissing: missing } });
+    harness.activation.activate(harness.request());
+    harness.video.error = { code: 4 };
+    harness.video.dispatchEvent(new Event("error"));
+    await new Promise(setImmediate);
+    assert.deepEqual(harness.calls.errors, [message]);
+  }
+
+  // The viewer moved on while the file was being checked.
+  const stale = createHarness({ state: { avPlayerAttempted: true, mediaMissing: true } });
+  stale.activation.activate(stale.request());
+  stale.video.error = { code: 4 };
+  stale.video.dispatchEvent(new Event("error"));
+  stale.state.sessionId += 1;
+  await new Promise(setImmediate);
+  assert.deepEqual(stale.calls.errors, []);
+});
+
+test("media errors map to messages and unsupported VOD formats try AVPlayer first", async () => {
   const unsupported = createHarness();
   unsupported.activation.activate(unsupported.request());
   unsupported.video.error = { code: 4 };
@@ -372,6 +396,7 @@ test("media errors map to messages and unsupported VOD formats try AVPlayer firs
   attempted.activation.activate(attempted.request());
   attempted.video.error = { code: 3 };
   attempted.video.dispatchEvent(new Event("error"));
+  await new Promise(setImmediate);
   assert.deepEqual(attempted.calls.errors, [NATIVE_PLAYBACK_MESSAGES.UNSUPPORTED]);
 
   const network = createHarness();

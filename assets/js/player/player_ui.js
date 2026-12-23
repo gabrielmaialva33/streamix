@@ -178,6 +178,10 @@ export class PlayerUI {
   getErrorHint(message) {
     const text = String(message || "").toLowerCase();
 
+    if (text.includes("indisponível na fonte")) {
+      return "Este arquivo saiu do catálogo de origem. Escolha outra fonte ou outro título.";
+    }
+
     if (text.includes("rede") || text.includes("servidor") || text.includes("stream")) {
       return "Pode ser instabilidade do link. Tente novamente ou volte em alguns segundos.";
     }

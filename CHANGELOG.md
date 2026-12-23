@@ -313,6 +313,9 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ### Fixed
 
+- An Animezey title whose file id changed plays again: the title is read once more on play and the whole series is
+  updated with it. A file that is really gone leaves the catalog, and the player says the file is unavailable instead
+  of blaming its format.
 - An expired Animezey session, an upstream outage or one unreadable title no longer makes the catalog sync lose its
   place and start over: it resumes from the saved position.
 - Titles Animezey stopped listing stay hidden instead of returning to the catalog, unplayable, after a week. If a

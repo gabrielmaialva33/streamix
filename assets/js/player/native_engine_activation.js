@@ -20,6 +20,7 @@ export const NATIVE_PLAYBACK_MESSAGES = Object.freeze({
   ABORTED: "Reproducao cancelada",
   FAILED: "Falha na reproducao",
   NETWORK: "Erro de rede - verifique sua conexao",
+  UNAVAILABLE: "Arquivo indisponível na fonte",
   UNSUPPORTED: "Formato nao suportado pelo navegador",
 });
 
@@ -29,6 +30,7 @@ export const NATIVE_METADATA_PROBE_TIMEOUT_MS = 5_000;
 // HTMLMediaElement error codes. Spelled out so the activation stays usable
 // without the browser global.
 const MEDIA_ERR_NETWORK = 2;
+const MEDIA_PROBE_TIMEOUT_MS = 5_000;
 
 export const NATIVE_ENGINE_ACTIVATION_HOST_METHODS = Object.freeze([
   ...PLAYBACK_ENGINE_ACTIVATION_HOST_METHODS,
@@ -68,9 +70,25 @@ const defaultDependencies = {
   scheduleLowPriority,
   timerApi: globalThis,
   now: () => performance.now(),
+  isMediaMissing,
   waitForNativeReady,
   waitForNativeSeek,
 };
+
+// `<video>` reports a source that answers 404 with the same code as a codec it
+// cannot decode. Only the response tells them apart.
+async function isMediaMissing(url) {
+  try {
+    const response = await fetch(url, {
+      headers: { Range: "bytes=0-0" },
+      signal: AbortSignal.timeout(MEDIA_PROBE_TIMEOUT_MS),
+    });
+    await response.body?.cancel();
+    return response.status === 404 || response.status === 410;
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Activates playback on the bare `<video>` element.
@@ -168,7 +186,7 @@ export class NativeEngineActivation {
       }
     };
 
-    const errorHandler = () => {
+    const errorHandler = async () => {
       if (!this.host.isSessionCurrent(sessionId)) return;
 
       if (this.host.isUsingAVPlayer() || this.host.isSwitchingToAVPlayer()) {
@@ -178,15 +196,19 @@ export class NativeEngineActivation {
         return;
       }
 
-      const message = this.resolveMediaError(video.error);
+      const reason =
+        video.error?.code === MEDIA_ERR_NETWORK ? "network_error" : "fatal_media_error";
+      let message = this.resolveMediaError(video.error);
       if (message == null) return;
-
-      this.host.showPlaybackError(
-        message,
-        null,
-        video.error?.code === MEDIA_ERR_NETWORK ? "network_error" : "fatal_media_error",
-      );
       video.removeEventListener("error", errorHandler);
+
+      if (message === NATIVE_PLAYBACK_MESSAGES.UNSUPPORTED) {
+        const missing = await this.deps.isMediaMissing(url);
+        if (!this.host.isSessionCurrent(sessionId)) return;
+        if (missing) message = NATIVE_PLAYBACK_MESSAGES.UNAVAILABLE;
+      }
+
+      this.host.showPlaybackError(message, null, reason);
     };
 
     this.detachErrorHandler();
