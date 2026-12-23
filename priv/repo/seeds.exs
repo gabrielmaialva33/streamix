@@ -24,7 +24,7 @@ if env["GLOBAL_PROVIDER_ENABLED"] == "true" do
   )
 end
 
-alias Streamix.{Access, Accounts, Billing, Iptv, Repo}
+alias Streamix.{Access, Accounts, Billing, Providers, Repo}
 alias Streamix.Iptv.Provider
 
 # Create admin user from env vars
@@ -192,7 +192,7 @@ if provider_name && provider_url && provider_username && provider_password do
       url: provider_url,
       username: provider_username
     ) ||
-      Iptv.list_providers(admin.id)
+      Providers.list_providers(admin.id)
       |> Enum.find(&(&1.name == provider_name))
 
   provider_attrs = %{
@@ -211,7 +211,7 @@ if provider_name && provider_url && provider_username && provider_password do
       |> Repo.update!()
     else
       {:ok, provider} =
-        Iptv.create_provider(admin.id, %{
+        Providers.create_provider(admin.id, %{
           name: provider_name,
           url: provider_url,
           username: provider_username,
@@ -227,7 +227,7 @@ if provider_name && provider_url && provider_username && provider_password do
     # Sync channels
     IO.puts("⏳ Syncing channels from #{provider.name}...")
 
-    case Iptv.sync_provider(provider) do
+    case Providers.sync_provider(provider) do
       {:ok, count} ->
         IO.puts("✓ Synced #{count} channels")
 

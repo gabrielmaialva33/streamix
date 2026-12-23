@@ -304,6 +304,8 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ### Fixed
 
+- `priv/repo/seeds.exs` creates the default IPTV provider again: it still called the retired `Streamix.Iptv` facade and
+  crashed when the `IPTV_*` variables were set.
 - Animezey titles play from a server behind `ANIMEZEY_PROXY`. A download ticket only works from the IP that requested
   it, and the video was fetched directly, so every title answered 403 and showed the "subscription expired" clip. The
   media and the audio/subtitle track probe now leave through the same proxy as the API, on their own connection pool,
