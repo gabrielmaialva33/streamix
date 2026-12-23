@@ -205,7 +205,8 @@ defmodule Streamix.Animezey.Sync.Normalizer do
 
   defp external_id(_media, _expected), do: nil
 
-  defp media_id(media, kind) do
+  @doc "The `stream_id` (movie) or `series_id` (series) a title is stored under."
+  def media_id(media, kind) do
     case {media["provider"], external_integer_id(media)} do
       {"tmdb", id} when is_integer(id) -> id
       {"anilist", id} when is_integer(id) -> -id

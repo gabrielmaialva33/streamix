@@ -52,7 +52,9 @@ defmodule Streamix.Workers.SyncAnimezeyProviderWorkerTest do
     %{provider: provider}
   end
 
-  test "marks the provider degraded and cancels when the session expired", %{provider: provider} do
+  test "keeps the cursor and marks the provider degraded when the session expired", %{
+    provider: provider
+  } do
     Application.put_env(:streamix, :animezey_request_options,
       plug: {Req.Test, __MODULE__},
       quota_fun: fn _workload -> {:ok, :ok, 1} end,
@@ -68,8 +70,18 @@ defmodule Streamix.Workers.SyncAnimezeyProviderWorkerTest do
       })
     end)
 
-    assert {:cancel, :session_required} =
-             SyncAnimezeyProviderWorker.perform(%Oban.Job{args: %{}})
+    cursor = %{
+      "category" => "series",
+      "offset" => 300,
+      "started_at" => DateTime.to_iso8601(DateTime.utc_now(:second))
+    }
+
+    args = %{"provider_id" => provider.id, "cursor" => cursor}
+    assert {:ok, :continued} = SyncAnimezeyProviderWorker.perform(%Oban.Job{args: args})
+
+    continuation = Repo.one!(from(job in Oban.Job, where: job.state == "scheduled"))
+    assert continuation.args["cursor"] == cursor
+    assert DateTime.diff(continuation.scheduled_at, DateTime.utc_now()) > 3_000
 
     provider = Providers.get_provider!(provider.id)
     assert provider.health_status == :degraded

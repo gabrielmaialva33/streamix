@@ -310,8 +310,12 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ### Fixed
 
+- An expired Animezey session, an upstream outage or one unreadable title no longer makes the catalog sync lose its
+  place and start over: it resumes from the saved position.
 - Titles Animezey stopped listing stay hidden instead of returning to the catalog, unplayable, after a week. If a
   category comes back less than half its size, nothing is hidden.
+- Animezey episodes without a number upstream are numbered from their file name instead of being dropped, and series
+  listed among the movies are stored as series.
 - `priv/repo/seeds.exs` creates the default IPTV provider again: it still called the retired `Streamix.Iptv` facade and
   crashed when the `IPTV_*` variables were set.
 - Animezey titles play from a server behind `ANIMEZEY_PROXY`. A download ticket only works from the IP that requested

@@ -15,6 +15,8 @@ defmodule Streamix.Workers.SyncAnimezeyProviderWorker do
 
   @slice_requests 1_000
   @slice_deadline_ms :timer.minutes(50)
+  @upstream_retry_seconds 300
+  @session_retry_seconds 3_600
   @worker_name "Streamix.Workers.SyncAnimezeyProviderWorker"
 
   @impl Oban.Worker
@@ -57,19 +59,29 @@ defmodule Streamix.Workers.SyncAnimezeyProviderWorker do
     )
 
     case result do
-      {:ok, _stats} ->
+      {:ok, stats} ->
         Providers.mark_animezey_healthy()
-        Logger.info("[Animezey] catalog sync completed")
+
+        Logger.info(
+          "[Animezey] catalog sync completed: #{stats.movies_count} movies and " <>
+            "#{stats.series_count} series read, #{stats.unchanged_count} unchanged, " <>
+            "#{stats.failed_count} skipped"
+        )
+
         :ok
+
+      {:pause, next_cursor, :session_required} ->
+        Providers.mark_animezey_degraded(:session_required)
+        Logger.warning("[Animezey] sync paused until a new session cookie is injected")
+        schedule_continuation(provider.id, next_cursor, :session_required)
+
+      {:pause, next_cursor, {:slice_exhausted, _count} = reason} ->
+        # A full slice of answered requests proves the session works again.
+        Providers.mark_animezey_healthy()
+        schedule_continuation(provider.id, next_cursor, reason)
 
       {:pause, next_cursor, reason} ->
         schedule_continuation(provider.id, next_cursor, reason)
-
-      {:error, :session_required} ->
-        Providers.mark_animezey_degraded(:session_required)
-        Providers.update_animezey_sync(provider.id, %{sync_status: "session_required"})
-        Logger.warning("[Animezey] sync paused until a new session cookie is injected")
-        {:cancel, :session_required}
 
       {:error, reason} = error ->
         Providers.update_animezey_sync(provider.id, %{sync_status: "failed"})
@@ -95,8 +107,8 @@ defmodule Streamix.Workers.SyncAnimezeyProviderWorker do
   end
 
   defp result_status({:ok, _stats}), do: :completed
+  defp result_status({:pause, _cursor, :session_required}), do: :session_required
   defp result_status({:pause, _cursor, _reason}), do: :paused
-  defp result_status({:error, :session_required}), do: :session_required
   defp result_status({:error, _reason}), do: :failed
 
   defp ensure_provider do
@@ -139,7 +151,11 @@ defmodule Streamix.Workers.SyncAnimezeyProviderWorker do
   defp continuation_delay({:slice_exhausted, _count}), do: 5
   defp continuation_delay({:quota_exhausted, _count}), do: Animezey.seconds_until_quota_reset()
   defp continuation_delay({:rate_limited, _status, retry_after}), do: retry_after
+  defp continuation_delay({:upstream_unavailable, _reason}), do: @upstream_retry_seconds
+  # Costs no upstream request: without credentials the client answers locally.
+  defp continuation_delay(:session_required), do: @session_retry_seconds
 
   defp pause_status({:quota_exhausted, _count}), do: "paused_quota"
+  defp pause_status(:session_required), do: "session_required"
   defp pause_status(_reason), do: "paused_upstream"
 end
