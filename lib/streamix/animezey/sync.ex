@@ -33,6 +33,43 @@ defmodule Streamix.Animezey.Sync do
     end
   end
 
+  @doc """
+  Reads one title again for a viewer whose file answered not found.
+
+  Returns the file a movie now plays from, or `nil` for a series, whose episodes
+  are updated in place.
+  """
+  @spec refresh_title(map(), keyword()) :: {:ok, String.t() | nil} | {:error, term()}
+  def refresh_title(title, opts \\ [])
+  def refresh_title(%{media_keys: []}, _opts), do: {:error, :unknown_title}
+
+  def refresh_title(%{media_keys: [media_key | other_keys]} = title, opts) do
+    now = DateTime.utc_now(:second)
+    entry = %{kind: title.kind, category: nil}
+
+    with {:ok, detail} <- Client.get_media(media_key, Keyword.put(opts, :workload, :playback)),
+         {:ok, stats} <- ingest(title, entry, detail, now, @empty_stats),
+         true <- stats.movies_count + stats.series_count > 0 do
+      {:ok, movie_file(title.kind, detail, now)}
+    else
+      result when result in [false, {:error, {:http_error, 404}}] ->
+        case other_keys do
+          [] -> {:error, {:http_error, 404}}
+          _keys -> refresh_title(%{title | media_keys: other_keys}, opts)
+        end
+
+      {:error, _reason} = error ->
+        error
+    end
+  end
+
+  defp movie_file("movie", detail, now) do
+    {:ok, attrs} = Normalizer.movie(detail, now)
+    attrs.gindex_path
+  end
+
+  defp movie_file(_kind, _detail, _now), do: nil
+
   defp sync_categories(source, _client, nil, stats, _opts) do
     now = DateTime.utc_now(:second)
 

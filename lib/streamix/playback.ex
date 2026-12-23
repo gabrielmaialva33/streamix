@@ -298,6 +298,10 @@ defmodule Streamix.Playback do
     to: Streamix.Iptv.Content.AnimezeyStream,
     as: :get_source
 
+  defdelegate get_animezey_title(content_type, content_id),
+    to: Streamix.Iptv.Content.AnimezeyStream,
+    as: :get_title
+
   defdelegate put_animezey_stream_cache(content_type, content_id, source, attrs),
     to: Streamix.Iptv.Content.AnimezeyStream,
     as: :put_cache

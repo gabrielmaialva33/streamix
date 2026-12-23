@@ -59,6 +59,54 @@ defmodule Streamix.Iptv.Content.AnimezeyStream do
   def get_source(:episode, _episode_id), do: {:error, :episode_not_found}
   def get_source(_type, _id), do: {:error, :unsupported_type}
 
+  @doc """
+  The keys Animezey may list a movie or an episode's series under, most likely
+  first. Empty when the title was never matched to TMDB or AniList.
+  """
+  @spec get_title(content_type(), pos_integer()) ::
+          {:ok, %{provider_id: pos_integer(), kind: String.t(), media_keys: [String.t()]}}
+          | {:error, :not_found}
+  def get_title(:movie, movie_id) do
+    Movie
+    |> where(id: ^movie_id)
+    |> select([movie], %{provider_id: movie.provider_id, tmdb_id: movie.tmdb_id})
+    |> Repo.one()
+    |> case do
+      nil ->
+        {:error, :not_found}
+
+      movie ->
+        {:ok, title(movie.provider_id, "movie", [media_key("tmdb:movie:", movie.tmdb_id)])}
+    end
+  end
+
+  def get_title(:episode, episode_id) do
+    Episode
+    |> join(:inner, [episode], season in assoc(episode, :season))
+    |> join(:inner, [_episode, season], series in assoc(season, :series))
+    |> where([episode], episode.id == ^episode_id)
+    |> select([_episode, _season, series], map(series, [:provider_id, :tmdb_id, :anilist_id]))
+    |> Repo.one()
+    |> case do
+      nil ->
+        {:error, :not_found}
+
+      series ->
+        keys = [
+          media_key("anilist:anime:", series.anilist_id),
+          media_key("tmdb:tv:", series.tmdb_id)
+        ]
+
+        {:ok, title(series.provider_id, "series", keys)}
+    end
+  end
+
+  defp title(provider_id, kind, media_keys),
+    do: %{provider_id: provider_id, kind: kind, media_keys: Enum.reject(media_keys, &is_nil/1)}
+
+  defp media_key(_prefix, id) when id in [nil, ""], do: nil
+  defp media_key(prefix, id), do: prefix <> to_string(id)
+
   @spec put_cache(content_type(), pos_integer(), String.t(), DateTime.t()) ::
           :ok | {:error, :invalid_cache | :not_found | :unsupported_type}
   def put_cache(type, id, url, %DateTime{} = expires_at)

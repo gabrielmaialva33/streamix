@@ -5,11 +5,16 @@ defmodule Streamix.Animezey.UrlCache do
 
   require Logger
 
-  alias Streamix.Animezey.Client
+  alias Streamix.Animezey.{Client, Sync}
   alias Streamix.{Playback, Providers, SafeLog}
 
   @refresh_margin_seconds 60
   @resolve_timeout :timer.seconds(40)
+
+  # A player asks for a missing file again and again; each ask would spend a
+  # request of the quota reserved for playback.
+  @missing_seconds 60
+  @missing {:http_error, 404}
 
   def start_link(opts \\ []) do
     GenServer.start_link(__MODULE__, opts, name: __MODULE__)
@@ -35,10 +40,17 @@ defmodule Streamix.Animezey.UrlCache do
       {:ok, _url} = fresh ->
         {:reply, fresh, state}
 
+      {:error, _reason} = missing ->
+        {:reply, missing, state}
+
       :miss ->
         case resolve(type, id) do
           {:ok, url, expires_at} ->
             {:reply, {:ok, url}, put_in(state, [key], {url, expires_at})}
+
+          {:error, @missing} = error ->
+            until = DateTime.add(DateTime.utc_now(), @missing_seconds, :second)
+            {:reply, error, Map.put(state, key, {:missing, until})}
 
           {:error, _reason} = error ->
             {:reply, error, Map.delete(state, key)}
@@ -56,6 +68,9 @@ defmodule Streamix.Animezey.UrlCache do
 
   defp fresh_entry(state, key) do
     case Map.get(state, key) do
+      {:missing, until} ->
+        if DateTime.after?(until, DateTime.utc_now()), do: {:error, @missing}, else: :miss
+
       {url, %DateTime{} = expires_at} ->
         if DateTime.diff(expires_at, DateTime.utc_now(), :second) > @refresh_margin_seconds,
           do: {:ok, url},
@@ -68,7 +83,7 @@ defmodule Streamix.Animezey.UrlCache do
 
   defp resolve(type, id) do
     with {:ok, source} <- Playback.get_animezey_stream_source(type, id),
-         {:ok, ticket} <- cached_or_new_ticket(source) do
+         {:ok, ticket} <- ticket(type, id, source) do
       persist_cache(type, id, ticket)
       {:ok, ticket.url, ticket.expires_at}
     else
@@ -83,6 +98,35 @@ defmodule Streamix.Animezey.UrlCache do
         )
 
         error
+    end
+  end
+
+  # File ids change when Animezey rebuilds its catalog, and rows from before the
+  # current API still hold a path. Reading the title again finds the new id and
+  # repairs every other episode of the series with it.
+  defp ticket(type, id, source) do
+    with {:error, @missing} <- cached_or_new_ticket(source),
+         {:error, @missing} = error <- repaired_ticket(type, id, source) do
+      record_missing(type, id)
+      error
+    end
+  end
+
+  defp repaired_ticket(type, id, source) do
+    with {:ok, title} <- Playback.get_animezey_title(type, id),
+         {:ok, movie_file} <- Sync.refresh_title(title, base_url: source.base_url),
+         {:ok, current} <- Playback.get_animezey_stream_source(type, id),
+         path when path != source.path <- movie_file || current.path do
+      download_ticket(%{source | path: path})
+    else
+      {:error, reason} when reason not in [:unknown_title, :not_found] -> {:error, reason}
+      _nothing_newer -> {:error, @missing}
+    end
+  end
+
+  defp record_missing(type, id) do
+    with {:ok, %{provider_id: provider_id}} <- Playback.get_animezey_title(type, id) do
+      Playback.record_vod_failure(type, id, provider_id, @missing)
     end
   end
 
