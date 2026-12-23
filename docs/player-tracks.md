@@ -111,7 +111,7 @@ It owns:
 - non-critical error reporting.
 
 The controller deliberately does not import HLS.js, MPEG-TS, AVPlayer,
-avbridge, h265web, native subtitle DOM code, Phoenix, or the player hook.
+native subtitle DOM code, Phoenix, or the player hook.
 
 ### `PlayerTrackPresentationController`
 

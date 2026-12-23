@@ -192,12 +192,8 @@ loading, registration and rollback:
 | `mpegts`, `mpegts-flv` | `mpegts_engine_activation.js` |
 | `native` | `native_engine_activation.js` |
 | `avplayer` | `avplayer_engine_activation.js` |
-| `avbridge` | `avbridge_engine_activation.js` (extends `canvas_engine_activation.js`) |
-| `h265web` | `h265web_engine_activation.js` (extends `canvas_engine_activation.js`) |
 
-`CanvasEngineActivation` holds the shared GPU/canvas skeleton: lazy wrapper
-load, adapter registration as a managed engine, resume seek, play, and AVPlayer
-fallback on any failure. The hook only builds the activation host, keeps thin
+The hook only builds the activation host, keeps thin
 compatibility delegates, and no longer constructs any concrete engine; the
 `playback_engine_activation_architecture` contract enforces that boundary.
 

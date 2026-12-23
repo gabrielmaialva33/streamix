@@ -110,6 +110,9 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ### Removed
 
+- The avbridge and h265web player engines, with their `FEATURE_AVBRIDGE` and `FEATURE_H265WEB` switches and 23 MB of
+  vendored files. Both were off in production and no recorded session used them. On the 4K HEVC files they targeted,
+  AVPlayer starts and seeks about three times faster than avbridge, and h265web did not start at all.
 - The "Dramas curtos" tab is gone from the catalog menu. `/browse/reels` still opens by URL and the TV API
   (`/api/v1/catalog/reels`) is unchanged.
 - Retired the classic GIndex transport, `workers.dev` endpoint pool and folder-scan workers. The production provider

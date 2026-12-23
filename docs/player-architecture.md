@@ -45,9 +45,7 @@ EngineRegistry
   ├── NativePlaybackEngine
   ├── HlsPlaybackEngine
   ├── MpegtsPlaybackEngine
-  ├── AVPlayer adapter
-  ├── avbridge adapter
-  └── h265web adapter
+  └── AVPlayer adapter
 
 Transport owners
   ├── StreamLoader owns HLS.js and MPEG-TS engines
@@ -78,7 +76,7 @@ Ownership is explicit and independent from registration:
 - The hook receives non-owning adapters for those transports.
 - Native playback owns its media behavior but does not clear the shared video
   element during an engine transition.
-- AVPlayer, avbridge, and h265web are registered as borrowed engines until their
+- AVPlayer is registered as a borrowed engine until its
   teardown is moved out of the hook.
 - Destroying a borrowed adapter only releases the reference; it never destroys
   the underlying transport.

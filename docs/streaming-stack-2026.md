@@ -13,7 +13,7 @@ sources, and multi-browser test matrix.
 | HLS over MSE | `hls.js` 1.7.x | Focused HLS implementation, LL-HLS, fMP4 and MPEG-TS, alternate audio/subtitles, CMCD, Content Steering, and direct access to recovery primitives |
 | Native HLS | Browser `<video>` path, selected explicitly | Preferred only when the runtime's native implementation is the more reliable path, especially Apple platforms |
 | Legacy TS/FLV | `mpegts.js` 1.8.x | Preserves Xtream/live compatibility without contaminating the HLS engine contract |
-| Complex codecs and containers | Existing AVPlayer, avbridge, and h265web paths | Kept behind specialized engines and loaded only when selected |
+| Complex codecs and containers | Existing AVPlayer path | Kept behind a specialized engine and loaded only when selected |
 | Browser journeys | Playwright matrix: Chromium, Firefox, WebKit | Protects real media lifecycle, mobile controls, resume behavior, and Apple-like WebKit behavior |
 
 ## Why HLS.js remains the primary adaptive engine
