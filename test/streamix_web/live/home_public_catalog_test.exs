@@ -6,6 +6,9 @@ defmodule StreamixWeb.HomePublicCatalogTest do
 
   alias Streamix.Cache
 
+  # The first home of a run loads every shelf cold, past the default 100 ms.
+  @load_timeout 2_000
+
   describe "guest home" do
     test "renders the public catalog without requiring an account", %{conn: conn} do
       provider = global_provider_fixture(%{name: "Streamix Global"})
@@ -30,7 +33,7 @@ defmodule StreamixWeb.HomePublicCatalogTest do
       })
 
       {:ok, view, _html} = live(conn, ~p"/")
-      html = render_async(view)
+      html = render_async(view, @load_timeout)
       assert html =~ "Catálogo público"
       assert html =~ "Public Movie"
       assert html =~ "Public Series"
@@ -78,7 +81,7 @@ defmodule StreamixWeb.HomePublicCatalogTest do
       end
 
       {:ok, view, _html} = live(conn, ~p"/")
-      _html = render_async(view)
+      _html = render_async(view, @load_timeout)
       assert has_element?(view, "#public-stat-movies", "14")
       assert has_element?(view, "#public-stat-series", "13")
       assert has_element?(view, "#public-stat-channels", "25")
@@ -101,7 +104,7 @@ defmodule StreamixWeb.HomePublicCatalogTest do
         })
 
       {:ok, view, _html} = live(conn, ~p"/")
-      html = render_async(view)
+      html = render_async(view, @load_timeout)
       refute html =~ "png.pngtree.com"
 
       assert has_element?(
