@@ -1,4 +1,4 @@
-<% banner_visible? = assigns[:provider_health] && @provider_health.show_banner? %>
+<% banner_visible? = assigns[:provider_health] && @provider_health.banner != nil %>
 <% home_path = if @current_scope, do: ~p"/home", else: ~p"/" %>
 <% mobile_nav? = not is_nil(@current_scope) and not detail_path?(@current_path) %>
 <%!--
@@ -48,13 +48,13 @@
       class={[
         "fixed top-0 left-0 right-0 z-[60] h-9 flex items-center justify-center",
         "border-b px-4 text-xs sm:text-sm text-center leading-tight",
-        if(@provider_health.status == :unhealthy,
+        if(@provider_health.banner == :unhealthy,
           do: "bg-error text-white border-error",
           else: "bg-warning text-black border-warning"
         )
       ]}
     >
-      <%= if @provider_health.status == :unhealthy do %>
+      <%= if @provider_health.banner == :unhealthy do %>
         <span>
           <strong>Provedor IPTV indisponível.</strong>
           Alguns streams podem não tocar — estamos tentando reconectar.

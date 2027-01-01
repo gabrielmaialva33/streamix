@@ -52,9 +52,9 @@ defmodule Streamix.Iptv.ProviderHealthMonitor do
   @doc """
   Returns the last-known overall status. Never blocks — if the
   monitor hasn't published its first sample yet, returns a neutral
-  `:unknown` with `show_banner?: false`.
+  `:unknown` with no `:banner`.
   """
-  @spec get() :: %{status: atom(), counts: map(), show_banner?: boolean()}
+  @spec get() :: %{status: atom(), counts: map(), banner: :degraded | :unhealthy | nil}
   def get do
     case :ets.lookup(@table_name, @cache_key) do
       [{@cache_key, value}] -> value
@@ -127,16 +127,29 @@ defmodule Streamix.Iptv.ProviderHealthMonitor do
   end
 
   defp build_sample do
-    %{status: status, counts: counts} = ProviderHealth.overall_status()
+    reports = ProviderHealth.list_reports()
 
-    %{
-      status: status,
-      counts: counts,
-      show_banner?: status in [:degraded, :unhealthy]
-    }
+    reports |> ProviderHealth.overall_status() |> Map.put(:banner, banner(reports))
+  end
+
+  @doc """
+  What the page banner says: `:degraded`, `:unhealthy` or `nil` for no banner.
+
+  The banner speaks of the IPTV streams, so only Xtream providers count. Another
+  source being down (Animezey waiting for a session, for one) shows on its own
+  titles and in the admin panel.
+  """
+  @spec banner([ProviderHealth.provider_report()]) :: :degraded | :unhealthy | nil
+  def banner(reports) do
+    %{status: status} =
+      reports
+      |> Enum.filter(&(&1.provider_type == :xtream))
+      |> ProviderHealth.overall_status()
+
+    if status in [:degraded, :unhealthy], do: status
   end
 
   defp default_sample do
-    %{status: :unknown, counts: %{}, show_banner?: false}
+    %{status: :unknown, counts: %{}, banner: nil}
   end
 end

@@ -4,10 +4,8 @@ defmodule StreamixWeb.OnMount.ProviderHealth do
   health onto the socket as `:provider_health`.
 
   The assign mirrors the provider-health summary exposed by `Streamix.Providers`
-  plus a `:show_banner?` flag. `:show_banner?` is `true` when anything
-  but `:healthy` is in play, so templates can bail out with a single
-  `<%= if @provider_health.show_banner? do %>` check instead of
-  repeating the status comparison.
+  plus `:banner`: `:degraded` or `:unhealthy` when the IPTV streams are
+  affected, `nil` when the layout has nothing to announce.
 
   Lives as a separate hook (rather than inlining the computation into
   each mount) because the same result is needed by every public-facing
