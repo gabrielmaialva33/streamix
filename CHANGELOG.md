@@ -317,6 +317,17 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ### Fixed
 
+- Series and movies stop showing another title's cast, tagline and episode names. Ids reused by a supplier had left
+  thousands of rows with the TMDB match of a different show (Yellowstone listed the episodes of Severance). A TMDB id
+  the panel gives, in the series info or in its episode titles, now replaces a wrong match and drops what came with it.
+- TMDB is asked for the clean title and its year instead of the listed name ("FBI [L] 2018", "Duna 4K - 2021"), which
+  matched almost nothing. The release date a panel sends, or the year in the name, now fills the release year, a panel
+  rating of 0 no longer erases the TMDB one, and the nightly picture backfill reaches titles it never got to.
+- Titles read "Yellowstone" and "River" instead of "Yellowstone 2018" and "River - 2021", and the player names the
+  episode instead of showing "TMDB ID: 73586".
+- The red "Provedor IPTV indisponível" banner only appears when an IPTV provider is down, not when another source is.
+- The sample nginx proxy starts even when one of its image hosts no longer resolves; a dead domain used to keep every
+  proxied poster offline after a reboot.
 - Favorites and watch history survive a supplier renumbering its library, or an account moving to another panel of the
   same supplier. The provider sync now matches stored movies and series to the new list by title before writing, so a
   title keeps its entry under its new id, duplicates redirect to the one that stays, and a series no longer turns into
