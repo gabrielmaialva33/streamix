@@ -13,10 +13,7 @@ defmodule Streamix.Iptv.Sync.UpstreamIdentity do
   as `hint`, good for choosing between candidates and never for refusing one.
   """
 
-  alias Streamix.Iptv.Content.VariantCards
-
-  @tagged_year ~r/\(\s*((?:19|20)\d{2})\s*\)/u
-  @trailing_year ~r/^(.*?\S)\s+(?:-\s*)?((?:19|20)\d{2})$/u
+  alias Streamix.Iptv.Content.{ListedTitle, VariantCards}
 
   @type t :: %{
           whole: String.t(),
@@ -37,7 +34,7 @@ defmodule Streamix.Iptv.Sync.UpstreamIdentity do
   @spec new(map()) :: t()
   def new(%{name: name} = content) do
     whole = squish(name)
-    {title, year} = split_year(whole)
+    {title, year} = ListedTitle.split(whole)
 
     %{
       whole: whole,
@@ -73,20 +70,6 @@ defmodule Streamix.Iptv.Sync.UpstreamIdentity do
   # Suppliers disagree by one on releases around New Year.
   def compatible?(%{year: left}, %{year: right}) do
     is_nil(left) or is_nil(right) or abs(left - right) <= 1
-  end
-
-  defp split_year(whole) do
-    case {Regex.run(@tagged_year, whole), Regex.run(@trailing_year, whole)} do
-      {[tag, year], _trailing} ->
-        {whole |> String.replace(tag, " ") |> squish(), String.to_integer(year)}
-
-      {nil, [_all, title, digits]} ->
-        year = String.to_integer(digits)
-        if year <= Date.utc_today().year + 1, do: {title, year}, else: {whole, nil}
-
-      {nil, nil} ->
-        {whole, nil}
-    end
   end
 
   defp squish(name) do
