@@ -71,6 +71,39 @@ defmodule Streamix.Iptv.Sync.Series.SeasonsEpisodesTest do
     refute Repo.reload!(stored).dead_since
   end
 
+  describe "sync/2 and the duration a panel reports" do
+    defp durations(series, seconds) do
+      episodes =
+        for {secs, num} <- Enum.with_index(seconds, 1),
+            do: Map.put(episode(200 + num, num), "info", %{"duration_secs" => secs})
+
+      payload = %{"info" => %{}, "seasons" => [], "episodes" => %{"1" => episodes}}
+      assert {:ok, _} = SeasonsEpisodes.sync(series, payload)
+
+      Repo.all(
+        from(e in Episode,
+          join: s in "seasons",
+          on: e.season_id == s.id,
+          where: s.series_id == ^series.id,
+          order_by: e.episode_num,
+          select: e.duration_secs
+        )
+      )
+    end
+
+    test "drops a constant repeated by every episode", %{series: series} do
+      assert durations(series, [1300, 1300, 1300]) == [nil, nil, nil]
+    end
+
+    test "keeps real durations", %{series: series} do
+      assert durations(series, [2710, 1300, 1300]) == [2710, 1300, 1300]
+    end
+
+    test "keeps the duration of a lone episode", %{series: series} do
+      assert durations(series, [1300]) == [1300]
+    end
+  end
+
   describe "sync/2 when the provider returns an empty seasons list" do
     test "still persists the episodes grouped under each season key", %{series: series} do
       info = %{

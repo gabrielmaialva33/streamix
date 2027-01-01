@@ -17,7 +17,7 @@ defmodule Streamix.Iptv.Sync.Series.SeasonsEpisodes do
   def sync(%Series{} = series, info) do
     now = DateTime.utc_now(:second)
 
-    episodes_map = info["episodes"] || %{}
+    episodes_map = drop_placeholder_duration(info["episodes"] || %{})
 
     # Normalize `season_number` to an integer up front. Panels are
     # inconsistent — some serialize it as 1, others as "1". `insert_all`
@@ -72,6 +72,28 @@ defmodule Streamix.Iptv.Sync.Series.SeasonsEpisodes do
 
     {:ok, %{seasons: season_count, episodes: episode_count}}
   end
+
+  # Some panels fill `duration_secs` with one constant (1300 in every episode of
+  # the catalog). Files never share a length to the second across a whole
+  # series, so a value they all repeat is dropped and TMDB's runtime fills in.
+  defp drop_placeholder_duration(episodes_map) do
+    if episodes_map |> Map.values() |> Enum.concat() |> constant_duration?(),
+      do:
+        Map.new(episodes_map, fn {season, list} -> {season, Enum.map(list, &drop_duration/1)} end),
+      else: episodes_map
+  end
+
+  defp constant_duration?([first, _second | _rest] = episodes) do
+    duration = reported_duration(first)
+    is_integer(duration) and Enum.all?(episodes, &(reported_duration(&1) == duration))
+  end
+
+  defp constant_duration?(_episodes), do: false
+
+  defp reported_duration(episode),
+    do: Helpers.parse_int(get_in(episode, ["info", "duration_secs"]))
+
+  defp drop_duration(episode), do: put_in(episode, ["info", "duration_secs"], nil)
 
   # Builds placeholder season maps for every numeric key in the episodes
   # map that isn't already present in `seasons_data`. Only `season_number`
