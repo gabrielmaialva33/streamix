@@ -129,9 +129,9 @@ defmodule StreamixWeb.Content.MovieDetailLive do
 
         socket =
           socket
-          |> assign(page_title: movie.title || movie.name)
+          |> assign(page_title: DisplayTitle.title(movie))
           |> assign(
-            page_description: movie.plot || "Assista #{movie.title || movie.name} no Streamix"
+            page_description: movie.plot || "Assista #{DisplayTitle.title(movie)} no Streamix"
           )
           |> assign(og_image: og_image_url(movie))
           |> assign(current_path: current_path)
@@ -163,8 +163,8 @@ defmodule StreamixWeb.Content.MovieDetailLive do
       when movie_id == socket.assigns.movie.id do
     {:noreply,
      socket
-     |> assign(page_title: movie.title || movie.name)
-     |> assign(page_description: movie.plot || "Assista #{movie.title || movie.name} no Streamix")
+     |> assign(page_title: DisplayTitle.title(movie))
+     |> assign(page_description: movie.plot || "Assista #{DisplayTitle.title(movie)} no Streamix")
      |> assign(og_image: og_image_url(movie))
      |> assign(movie: movie)
      |> assign(lcp_image: Detail.hero_image(movie, movie.stream_icon))}

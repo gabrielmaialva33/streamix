@@ -124,7 +124,7 @@ defmodule StreamixWeb.Content.SeriesDetailLive do
 
     socket =
       socket
-      |> assign(page_title: series.title || series.name)
+      |> assign(page_title: DisplayTitle.title(series))
       |> assign(
         current_path:
           series_path_for(mode, provider, series) |> with_provider_filter(provider_filter)
@@ -272,7 +272,7 @@ defmodule StreamixWeb.Content.SeriesDetailLive do
 
     {:noreply,
      socket
-     |> assign(page_title: series.title || series.name)
+     |> assign(page_title: DisplayTitle.title(series))
      |> assign(series: series)
      |> assign(lcp_image: hero_image)
      |> assign(
