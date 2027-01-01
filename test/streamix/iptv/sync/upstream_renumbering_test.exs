@@ -101,6 +101,18 @@ defmodule Streamix.Iptv.Sync.UpstreamRenumberingTest do
     assert CatalogItemRedirect.successors([undated.catalog_item_id]) == %{}
   end
 
+  test "a wrong TMDB year does not separate a row from its only candidate", %{provider: provider} do
+    movie = movie(provider, 1, "Vida Remota", %{year: 2020, tmdb_id: "99530"})
+
+    UpstreamRenumbering.reconcile(
+      [listed_movie(901, "Vida Remota 2016")],
+      provider.id,
+      @movies
+    )
+
+    assert Repo.get!(Movie, movie.id).stream_id == 901
+  end
+
   test "two titles that trade ids trade them back", %{provider: provider} do
     shrek = series(provider, 1, "Shrek")
     duna = series(provider, 2, "Duna")

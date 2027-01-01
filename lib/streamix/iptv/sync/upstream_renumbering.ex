@@ -24,8 +24,8 @@ defmodule Streamix.Iptv.Sync.UpstreamRenumbering do
   A single row whose id names another title is more likely a title the supplier
   corrected, so outside a renumbering it stays put and the upsert renames it.
 
-  A title listed with several release years, when the row has none, has no
-  single right match and is left unmatched.
+  A title listed with several release years, when nothing says which one the row
+  is, has no single right match and is left unmatched.
 
   The steps are separate statements on purpose: a catalog has tens of thousands
   of rows, and stopping halfway is harmless because the next sync matches by
@@ -41,7 +41,7 @@ defmodule Streamix.Iptv.Sync.UpstreamRenumbering do
   require Logger
 
   @batch_size 1_000
-  @stages [:whole, :title, :loose]
+  @stages [:name, :title, :loose]
 
   # Fewer changed titles than this are corrections by the supplier.
   @renumbered_rows 50
@@ -151,49 +151,60 @@ defmodule Streamix.Iptv.Sync.UpstreamRenumbering do
 
   # The first row to reach a title keeps it: enriched rows go ahead of bare
   # ones, and newer ahead of older.
-  defp best_first(rows), do: Enum.sort_by(rows, &{is_nil(&1.identity.tmdb_id), -&1.id})
+  defp best_first(rows), do: Enum.sort_by(rows, &{is_nil(&1.tmdb_id), -&1.id})
 
   defp match(stage, {state, rows}, listed) do
     index =
-      listed
-      |> Enum.filter(fn {_id, identity} -> identity.reliable? end)
-      |> Enum.sort()
-      |> Enum.group_by(fn {_id, identity} -> Map.fetch!(identity, stage) end)
-
-    Enum.reduce(rows, {state, []}, fn row, {state, unmatched} ->
-      case candidates(row.identity, index[Map.fetch!(row.identity, stage)] || []) do
-        [] -> {state, [row | unmatched]}
-        upstream_ids -> {claim(state, row, upstream_ids), unmatched}
+      for {upstream_id, identity} <- Enum.sort(listed),
+          identity.reliable?,
+          key <- listed_keys(stage, identity),
+          reduce: %{} do
+        index ->
+          Map.update(index, key, [{upstream_id, identity}], &[{upstream_id, identity} | &1])
       end
-    end)
-    |> then(fn {state, unmatched} -> {state, Enum.reverse(unmatched)} end)
+
+    {state, unmatched} =
+      Enum.reduce(rows, {state, []}, fn row, {state, unmatched} ->
+        case candidates(stage, row.identity, index) do
+          [] -> {state, [row | unmatched]}
+          upstream_ids -> {claim(state, row, upstream_ids), unmatched}
+        end
+      end)
+
+    {state, Enum.reverse(unmatched)}
   end
 
-  defp candidates(%{reliable?: false}, _listed), do: []
+  defp listed_keys(:name, identity), do: Enum.uniq([identity.whole, identity.title])
+  defp listed_keys(stage, identity), do: [Map.fetch!(identity, stage)]
 
-  defp candidates(identity, listed) do
-    compatible =
-      Enum.filter(listed, fn {_id, other} -> UpstreamIdentity.compatible?(identity, other) end)
+  defp candidates(_stage, %{reliable?: false}, _index), do: []
 
-    exact = Enum.filter(compatible, fn {_id, other} -> other.year == identity.year end)
+  # A name that is another one plus its year needs no further check of years.
+  defp candidates(:name, identity, index) do
+    index |> Map.get(identity.whole, []) |> choose_year(identity)
+  end
+
+  defp candidates(stage, identity, index) do
+    index
+    |> Map.get(Map.fetch!(identity, stage), [])
+    |> Enum.filter(fn {_id, other} -> UpstreamIdentity.compatible?(identity, other) end)
+    |> choose_year(identity)
+  end
+
+  defp choose_year(listed, identity) do
+    exact = Enum.filter(listed, fn {_id, other} -> other.year == identity.hint end)
+
+    years =
+      for {_id, %{year: year}} <- listed, year != nil, uniq: true, do: year
 
     cond do
-      exact != [] and identity.year != nil -> ids(exact)
-      several_years?(compatible) -> []
-      true -> ids(compatible)
+      identity.hint != nil and exact != [] -> ids(exact)
+      length(years) > 1 -> []
+      true -> ids(listed)
     end
   end
 
-  defp several_years?(listed) do
-    listed
-    |> Enum.map(fn {_id, identity} -> identity.year end)
-    |> Enum.reject(&is_nil/1)
-    |> Enum.uniq()
-    |> length()
-    |> Kernel.>(1)
-  end
-
-  defp ids(listed), do: Enum.map(listed, fn {id, _identity} -> id end)
+  defp ids(listed), do: listed |> Enum.map(fn {id, _identity} -> id end) |> Enum.sort()
 
   defp claim(state, row, upstream_ids) do
     case Enum.find(upstream_ids, &(not Map.has_key?(state.survivors, &1))) do

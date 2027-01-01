@@ -6,6 +6,11 @@ defmodule Streamix.Iptv.Sync.UpstreamIdentity do
   new ones, and writes the release year as `Title`, `Title (2018)`,
   `Title - 2018` or `Title 2018` depending on the import. The identity keeps the
   year apart from the title so those forms compare equal.
+
+  Only the name is evidence. The `year` and `tmdb_id` columns of a stored row
+  usually come from our own TMDB search by title, which picks the wrong work
+  often enough that a contradiction there says nothing; the column year is kept
+  as `hint`, good for choosing between candidates and never for refusing one.
   """
 
   alias Streamix.Iptv.Content.VariantCards
@@ -18,7 +23,7 @@ defmodule Streamix.Iptv.Sync.UpstreamIdentity do
           title: String.t(),
           loose: String.t(),
           year: integer() | nil,
-          tmdb_id: String.t() | nil,
+          hint: integer() | nil,
           reliable?: boolean()
         }
 
@@ -32,62 +37,57 @@ defmodule Streamix.Iptv.Sync.UpstreamIdentity do
   @spec new(map()) :: t()
   def new(%{name: name} = content) do
     whole = squish(name)
-    {title, year} = split_year(whole, known_year(content))
+    {title, year} = split_year(whole)
 
     %{
       whole: whole,
       title: title,
       loose: VariantCards.normalize_title(title),
       year: year,
-      tmdb_id: known_tmdb_id(content),
+      hint: year || Map.get(content, :year),
       reliable?: VariantCards.reliable_title?(title)
     }
   end
 
   @doc "Whether two identities can be one work, whatever variant each one is."
   @spec same_work?(t(), t()) :: boolean()
-  def same_work?(%{tmdb_id: id}, %{tmdb_id: id}) when is_binary(id), do: true
-
   def same_work?(left, right) do
-    left.whole == right.whole or
+    same_name?(left, right) or
       (left.loose != "" and left.loose == right.loose and compatible?(left, right))
   end
 
-  @doc "Whether neither the TMDB ids nor the release years tell them apart."
-  @spec compatible?(t(), t()) :: boolean()
-  def compatible?(left, right) do
-    same_or_missing?(left.tmdb_id, right.tmdb_id) and close_years?(left.year, right.year)
+  @doc """
+  Whether one name is the other, or the other without its year.
+
+  That also settles numbers that belong to the title: "Wonder Woman 1984" and
+  "Wonder Woman 1984 - 2020" are one name, although the first seems to have the
+  year 1984.
+  """
+  @spec same_name?(t(), t()) :: boolean()
+  def same_name?(left, right) do
+    left.whole in [right.whole, right.title] or right.whole == left.title
   end
 
-  defp same_or_missing?(left, right), do: is_nil(left) or is_nil(right) or left == right
+  @doc "Whether the years in the names do not tell them apart."
+  @spec compatible?(t(), t()) :: boolean()
+  # Suppliers disagree by one on releases around New Year.
+  def compatible?(%{year: left}, %{year: right}) do
+    is_nil(left) or is_nil(right) or abs(left - right) <= 1
+  end
 
-  # The supplier's year and the TMDB one often differ by one around New Year.
-  defp close_years?(left, right), do: is_nil(left) or is_nil(right) or abs(left - right) <= 1
-
-  # A stored year that contradicts the trailing number means the number belongs
-  # to the title, as in "Wonder Woman 1984" (2020).
-  defp split_year(whole, known) do
+  defp split_year(whole) do
     case {Regex.run(@tagged_year, whole), Regex.run(@trailing_year, whole)} do
       {[tag, year], _trailing} ->
-        {whole |> String.replace(tag, " ") |> squish(), known || String.to_integer(year)}
+        {whole |> String.replace(tag, " ") |> squish(), String.to_integer(year)}
 
       {nil, [_all, title, digits]} ->
         year = String.to_integer(digits)
-
-        if year <= Date.utc_today().year + 1 and close_years?(known, year),
-          do: {title, known || year},
-          else: {whole, known}
+        if year <= Date.utc_today().year + 1, do: {title, year}, else: {whole, nil}
 
       {nil, nil} ->
-        {whole, known}
+        {whole, nil}
     end
   end
-
-  defp known_year(%{year: year}) when is_integer(year) and year > 0, do: year
-  defp known_year(_content), do: nil
-
-  defp known_tmdb_id(%{tmdb_id: id}) when is_binary(id) and id not in ["", "0"], do: id
-  defp known_tmdb_id(_content), do: nil
 
   defp squish(name) do
     name |> String.downcase() |> String.replace(~r/\s+/u, " ") |> String.trim()
