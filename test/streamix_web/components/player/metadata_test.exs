@@ -50,6 +50,20 @@ defmodule StreamixWeb.PlayerComponents.MetadataTest do
     assert Metadata.stream_type(nil, :live_channel, %{}, :xtream) == "ts"
   end
 
+  test "drops the release year and supplier codes from what the player bar shows" do
+    episode = %{
+      title: "Yellowstone 2018 - S01E0001",
+      tmdb_title: "Amanhecer",
+      episode_num: 1,
+      season: %{season_number: 1, series: %{name: "Yellowstone 2018", title: nil, year: 2018}}
+    }
+
+    assert Metadata.title(episode, :episode) == "Amanhecer"
+    assert Metadata.title(%{episode | tmdb_title: nil}, :episode) == "Episódio 1"
+    assert Metadata.subtitle(episode, :episode) == "Yellowstone - T1:E1"
+    assert Metadata.title(%{name: "River - 2021", title: nil}, :movie) == "River"
+  end
+
   test "builds episode title and subtitle from nested context" do
     episode = %{
       episode_num: 3,

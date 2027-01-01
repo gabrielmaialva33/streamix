@@ -606,7 +606,7 @@ defmodule StreamixWeb.PlayerLiveTest do
           is_active: true
         })
 
-      series = series_content_fixture(provider, %{name: "Bleach [L]"})
+      series = series_content_fixture(provider, %{name: "Bleach [L]", title: nil})
 
       season =
         %Season{}
@@ -633,8 +633,8 @@ defmodule StreamixWeb.PlayerLiveTest do
 
       {:ok, _view, html} = live(conn, ~p"/watch/episode/#{episode.id}")
 
-      assert html =~ "S01E01"
-      assert html =~ "Bleach [L] - T1:E1"
+      assert html =~ "Episódio 1"
+      assert html =~ "Bleach - T1:E1"
 
       # The in-player episodes panel lists the season and marks this one.
       document = LazyHTML.from_document(html)

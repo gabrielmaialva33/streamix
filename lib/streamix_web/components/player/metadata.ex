@@ -2,6 +2,7 @@ defmodule StreamixWeb.PlayerComponents.Metadata do
   @moduledoc false
 
   alias Streamix.PublicUrls
+  alias StreamixWeb.Content.DisplayTitle
 
   # Streamix's own gateways are already CORS-safe origins. Wrapping the HLS
   # gateway's master in the stream proxy without `edge=1` would leave its
@@ -106,16 +107,11 @@ defmodule StreamixWeb.PlayerComponents.Metadata do
   end
 
   def title(content, type) when type in [:movie, :gindex, :torrent] do
-    Map.get(content, :title) || Map.get(content, :name)
+    DisplayTitle.title(content)
   end
 
-  def title(content, :episode) do
-    Map.get(content, :title) || "Episódio #{Map.get(content, :episode_num, "")}"
-  end
-
-  def title(content, :gindex_episode) do
-    Map.get(content, :title) || Map.get(content, :name) ||
-      "Episódio #{Map.get(content, :episode_num, "")}"
+  def title(content, type) when type in [:episode, :gindex_episode] do
+    DisplayTitle.episode_title(content)
   end
 
   @spec subtitle(map(), atom()) :: String.t()
@@ -176,10 +172,14 @@ defmodule StreamixWeb.PlayerComponents.Metadata do
     if String.match?(value, ~r/^[[:alnum:]]{2,8}$/u), do: String.downcase(value)
   end
 
-  defp direct_series_name(%{series: %{name: name}}) when is_binary(name), do: name
+  defp direct_series_name(%{series: %{name: name} = series}) when is_binary(name),
+    do: DisplayTitle.title(series)
+
   defp direct_series_name(_content), do: nil
 
-  defp season_series_name(%{season: %{series: %{name: name}}}) when is_binary(name), do: name
+  defp season_series_name(%{season: %{series: %{name: name} = series}}) when is_binary(name),
+    do: DisplayTitle.title(series)
+
   defp season_series_name(_content), do: nil
 
   defp season_number(%{season: %{season_number: number}}), do: number
