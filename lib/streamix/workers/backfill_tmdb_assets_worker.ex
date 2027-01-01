@@ -47,8 +47,11 @@ defmodule Streamix.Workers.BackfillTmdbAssetsWorker do
   # workers in the `sync` queue (size 3) stay under 20 concurrent.
   @default_batch_size 25
   @default_delay 10
-  @default_cron_limit 500
+  @default_cron_limit 2_000
   @max_concurrency 2
+  # A title TMDB does not have, or has with fewer pictures, would otherwise be
+  # the best-rated pending row every night and keep the others from their turn.
+  @retry_after_days 30
   # Below this count the gallery was almost certainly truncated — the
   # canonical response from TMDB has the primary plus 5-6 gallery shots.
   @min_backdrops 3
@@ -75,6 +78,7 @@ defmodule Streamix.Workers.BackfillTmdbAssetsWorker do
 
   defp run_batch(items, fetch_fn, kind) do
     total = length(items)
+    stamp_searched(items)
 
     {ok_count, err_count} =
       items
@@ -93,8 +97,21 @@ defmodule Streamix.Workers.BackfillTmdbAssetsWorker do
     :ok
   end
 
+  defp stamp_searched([]), do: :ok
+
+  defp stamp_searched([%schema{} | _rest] = items) do
+    ids = Enum.map(items, & &1.id)
+
+    Repo.update_all(from(row in schema, where: row.id in ^ids),
+      set: [tmdb_searched_at: DateTime.utc_now(:second)]
+    )
+
+    :ok
+  end
+
   @doc """
-  Enqueues the top-rated movies and series that still have no backdrop assets.
+  Enqueues the top-rated movies and series that still have no backdrop assets,
+  skipping the ones asked about in the last #{@retry_after_days} days.
 
   ## Options
 
@@ -134,8 +151,8 @@ defmodule Streamix.Workers.BackfillTmdbAssetsWorker do
 
     from(m in Movie,
       where: m.id not in subquery(movies_with_enough_backdrops),
-      where: not is_nil(m.rating),
-      order_by: [desc: m.rating, desc: m.year],
+      where: is_nil(m.tmdb_searched_at) or m.tmdb_searched_at < ^retry_cutoff(),
+      order_by: [desc_nulls_last: m.rating, desc_nulls_last: m.year],
       limit: ^limit,
       select: m.id
     )
@@ -152,13 +169,15 @@ defmodule Streamix.Workers.BackfillTmdbAssetsWorker do
 
     from(s in Series,
       where: s.id not in subquery(series_with_enough_backdrops),
-      where: not is_nil(s.rating),
-      order_by: [desc: s.rating, desc: s.year],
+      where: is_nil(s.tmdb_searched_at) or s.tmdb_searched_at < ^retry_cutoff(),
+      order_by: [desc_nulls_last: s.rating, desc_nulls_last: s.year],
       limit: ^limit,
       select: s.id
     )
     |> Repo.all()
   end
+
+  defp retry_cutoff, do: DateTime.add(DateTime.utc_now(:second), -@retry_after_days, :day)
 
   defp enqueue_batches(_kind, [], _size, _delay), do: 0
 
