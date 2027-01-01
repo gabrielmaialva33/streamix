@@ -103,56 +103,72 @@ defmodule Streamix.Workers.SyncSeriesDetailsWorker do
     only_missing = Keyword.get(opts, :only_missing, true)
     delay_seconds = Keyword.get(opts, :delay_between_batches, 5)
 
-    query =
-      from(s in Series,
-        where: s.provider_id == ^provider_id,
-        select: s.id,
-        order_by: [asc: s.id]
-      )
-
-    query =
+    series_ids =
       if only_missing do
         # Only sync series that have zero episodes
-        series_with_episodes =
-          from(e in Episode,
-            join: s in Season,
-            on: e.season_id == s.id,
-            select: s.series_id,
-            distinct: true
-          )
-
-        where(query, [s], s.id not in subquery(series_with_episodes))
+        where(provider_series_ids(provider_id), [s], s.id not in subquery(series_with_episodes()))
       else
-        query
+        provider_series_ids(provider_id)
       end
+      |> Repo.all()
 
-    series_ids = Repo.all(query)
-    total = length(series_ids)
+    enqueue_batches(series_ids, provider_id, batch_size, delay_seconds)
+  end
 
-    if total == 0 do
-      Logger.info("No series to sync for provider #{provider_id}")
-      {:ok, 0}
-    else
-      batches = Enum.chunk_every(series_ids, batch_size)
-      batch_count = length(batches)
+  @doc """
+  Enqueues the series that already have episodes, whose upstream ids went stale
+  because the supplier renumbered its library.
+  """
+  def enqueue_stored_for_provider(provider_id) do
+    provider_id
+    |> provider_series_ids()
+    |> where([s], s.id in subquery(series_with_episodes()))
+    |> Repo.all()
+    |> enqueue_batches(provider_id, @default_batch_size, 5)
+  end
 
-      Logger.info(
-        "Enqueueing #{batch_count} jobs to sync #{total} series " <>
-          "(#{batch_size} per batch, #{delay_seconds}s between batches)"
-      )
+  defp provider_series_ids(provider_id) do
+    from(s in Series,
+      where: s.provider_id == ^provider_id,
+      select: s.id,
+      order_by: [asc: s.id]
+    )
+  end
 
-      batches
-      |> Enum.with_index()
-      |> Enum.each(fn {batch_ids, index} ->
-        scheduled_at = DateTime.add(DateTime.utc_now(), index * delay_seconds, :second)
+  defp series_with_episodes do
+    from(e in Episode,
+      join: s in Season,
+      on: e.season_id == s.id,
+      select: s.series_id,
+      distinct: true
+    )
+  end
 
-        %{series_ids: batch_ids}
-        |> __MODULE__.new(scheduled_at: scheduled_at)
-        |> Oban.insert!()
-      end)
+  defp enqueue_batches([], provider_id, _batch_size, _delay_seconds) do
+    Logger.info("No series to sync for provider #{provider_id}")
+    {:ok, 0}
+  end
 
-      {:ok, batch_count}
-    end
+  defp enqueue_batches(series_ids, _provider_id, batch_size, delay_seconds) do
+    batches = Enum.chunk_every(series_ids, batch_size)
+    batch_count = length(batches)
+
+    Logger.info(
+      "Enqueueing #{batch_count} jobs to sync #{length(series_ids)} series " <>
+        "(#{batch_size} per batch, #{delay_seconds}s between batches)"
+    )
+
+    batches
+    |> Enum.with_index()
+    |> Enum.each(fn {batch_ids, index} ->
+      scheduled_at = DateTime.add(DateTime.utc_now(), index * delay_seconds, :second)
+
+      %{series_ids: batch_ids}
+      |> __MODULE__.new(scheduled_at: scheduled_at)
+      |> Oban.insert!()
+    end)
+
+    {:ok, batch_count}
   end
 
   @doc """

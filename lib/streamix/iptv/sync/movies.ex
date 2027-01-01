@@ -48,6 +48,8 @@ defmodule Streamix.Iptv.Sync.Movies do
       |> Keyword.put(:type, :movies)
       |> Keyword.put(:provider, provider)
 
+    Helpers.reconcile_renumbering(streams, provider.id, upsert_opts)
+
     {count, all_stream_ids} =
       Helpers.upsert_content_batched(streams, provider.id, category_lookup, now, upsert_opts)
 

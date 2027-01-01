@@ -9,6 +9,7 @@ defmodule Streamix.Iptv.Sync.Helpers do
     Metadata,
     OrphanCleanup,
     UpstreamGuard,
+    UpstreamRenumbering,
     ValueParser
   }
 
@@ -38,6 +39,10 @@ defmodule Streamix.Iptv.Sync.Helpers do
   defdelegate pre_create_catalog_items(count, content_type, provider_id, now), to: ContentUpsert
 
   defdelegate ensure_upstream_present(entries, provider_id, opts), to: UpstreamGuard
+
+  defdelegate reconcile_renumbering(entries, provider_id, opts),
+    to: UpstreamRenumbering,
+    as: :reconcile
 
   defdelegate delete_orphaned_content(provider_id, current_stream_ids, opts),
     to: OrphanCleanup,

@@ -7,6 +7,7 @@ defmodule Streamix.Iptv.Sync.Series.Upsert do
   alias Streamix.Iptv.Sync.Helpers
   alias Streamix.Iptv.Sync.Normalizers.Series, as: SeriesNormalizer
   alias Streamix.Repo
+  alias Streamix.Workers.SyncSeriesDetailsWorker
 
   require Logger
 
@@ -52,6 +53,8 @@ defmodule Streamix.Iptv.Sync.Series.Upsert do
       |> Keyword.put(:type, :series)
       |> Keyword.put(:provider, provider)
 
+    renumbering = Helpers.reconcile_renumbering(series_list, provider.id, upsert_opts)
+
     {count, all_series_ids} =
       Helpers.upsert_content_batched(
         series_list,
@@ -74,6 +77,8 @@ defmodule Streamix.Iptv.Sync.Series.Upsert do
     deleted_count =
       Helpers.delete_orphaned_content(provider.id, all_series_ids, @sync_opts)
 
+    refresh_episodes(provider, renumbering)
+
     now_utc = DateTime.utc_now(:second)
 
     provider
@@ -82,6 +87,16 @@ defmodule Streamix.Iptv.Sync.Series.Upsert do
 
     Logger.info("Synced #{count} series, removed #{deleted_count} orphaned")
     {:ok, count}
+  end
+
+  # Episode ids are renumbered together with the series, and the series page only
+  # fetches episodes when none are stored, so the stored ones would keep playing
+  # from ids that now belong to something else.
+  defp refresh_episodes(_provider, %{moved: 0, renumbered?: false}), do: :ok
+
+  defp refresh_episodes(provider, _renumbering) do
+    {:ok, _jobs} = SyncSeriesDetailsWorker.enqueue_stored_for_provider(provider.id)
+    :ok
   end
 
   defp build_category_assocs(series_list, returned, category_lookup) do
