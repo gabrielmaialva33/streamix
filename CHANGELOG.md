@@ -316,6 +316,13 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ### Fixed
 
+- Favorites and watch history survive a supplier renumbering its library, or an account moving to another panel of the
+  same supplier. The provider sync now matches stored movies and series to the new list by title before writing, so a
+  title keeps its entry under its new id, duplicates redirect to the one that stays, and a series no longer turns into
+  another show that inherited its id. Stored episodes of renumbered series are fetched again.
+- Movie syncs finish again after a large reimport. Titles the supplier dropped were deleted in one statement that hit
+  the query timeout on every run, so stale copies piled up and the movie count stopped updating; they are now removed
+  in batches.
 - Movies no longer stop with a network error when every provider connection is busy. The next block now waits up to 10 s
   for a connection (or for the provider to stop answering 429) instead of cutting the response, and the player reconnects
   up to three times where the movie dropped before it shows an error.
