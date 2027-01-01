@@ -37,7 +37,7 @@ defmodule Streamix.Iptv.Sync.Series.SeasonsEpisodes do
     # the missing seasons straight from the episode-map keys.
     seasons_data = ensure_seasons_cover_episode_keys(seasons_data, episodes_map)
 
-    Enrichment.update_series_from_info(series, info["info"])
+    Enrichment.update_series_from_info(series, info)
 
     {season_count, inserted_seasons, current_season_nums} =
       upsert_seasons(seasons_data, series.id, now)
@@ -267,7 +267,7 @@ defmodule Streamix.Iptv.Sync.Series.SeasonsEpisodes do
     %{
       episode_id: Helpers.parse_int(episode["id"]),
       episode_num: Helpers.parse_int(episode["episode_num"]),
-      title: episode["title"],
+      title: Enrichment.strip_tmdb_id(episode["title"]),
       plot: get_in(episode, ["info", "plot"]),
       cover: get_in(episode, ["info", "cover_big"]) || get_in(episode, ["info", "movie_image"]),
       duration_secs: Helpers.parse_int(get_in(episode, ["info", "duration_secs"])),
