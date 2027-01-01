@@ -16,6 +16,8 @@ defmodule Streamix.Iptv.Sync.Helpers do
   defdelegate batch_size(), to: ContentUpsert
 
   defdelegate parse_year(value), to: ValueParser
+  defdelegate release_year(entry), to: ValueParser
+  defdelegate parse_rating(value), to: ValueParser
   defdelegate parse_decimal(value), to: ValueParser
   defdelegate parse_int(value), to: ValueParser
   defdelegate parse_date(value), to: ValueParser

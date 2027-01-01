@@ -3,6 +3,8 @@ defmodule Streamix.Iptv.Sync.ValueParser do
   Value parsing helpers used by IPTV sync pipelines.
   """
 
+  alias Streamix.Iptv.Content.ListedTitle
+
   @doc """
   Parses a year value from various input types.
   """
@@ -14,6 +16,32 @@ defmodule Streamix.Iptv.Sync.ValueParser do
       {y, _} -> y
       :error -> nil
     end
+  end
+
+  @doc """
+  The release year of a listed movie or series.
+
+  Panels fill `year`, only a release date, or neither and write it in the name.
+  """
+  def release_year(entry) when is_map(entry) do
+    Enum.find_value(["year", "release_date", "releaseDate"], &plausible_year(entry[&1])) ||
+      ListedTitle.explicit_year(entry["name"])
+  end
+
+  defp plausible_year(value) when is_integer(value) or is_binary(value) do
+    year = parse_year(value)
+    if is_integer(year) and year in 1870..2200, do: year
+  end
+
+  defp plausible_year(_value), do: nil
+
+  @doc """
+  Parses a rating. Panels write 0 for a title nobody rated, which is no rating:
+  stored, it would replace the one TMDB gave.
+  """
+  def parse_rating(value) do
+    rating = parse_decimal(value)
+    if rating && Decimal.positive?(rating), do: rating
   end
 
   @doc """

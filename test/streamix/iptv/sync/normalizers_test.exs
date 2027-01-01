@@ -49,6 +49,21 @@ defmodule Streamix.Iptv.Sync.NormalizersTest do
       assert Movie.attrs(%{}, @provider_id, @now).source_ids == nil
     end
 
+    test "takes the year from the release date, then from the name" do
+      year = fn entry -> Movie.attrs(entry, @provider_id, @now).year end
+
+      assert year.(%{"year" => nil, "release_date" => "2023-08-30"}) == 2023
+      assert year.(%{"year" => "2022", "release_date" => "2023-08-30"}) == 2022
+      assert year.(%{"release_date" => "0000-00-00", "name" => "River - 2021"}) == 2021
+      assert year.(%{"release_date" => "", "name" => "Blade Runner 2049"}) == nil
+      assert Series.attrs(%{"releaseDate" => "2018-06-20"}, @provider_id, @now).year == 2018
+    end
+
+    test "a zero rating means nobody rated it" do
+      assert Movie.attrs(%{"rating" => "0"}, @provider_id, @now).rating == nil
+      assert Series.attrs(%{"rating" => 0}, @provider_id, @now).rating == nil
+    end
+
     test "normalizes valid year and rating values" do
       attrs = Movie.attrs(%{"year" => "2024", "rating" => "8.7"}, @provider_id, @now)
 
