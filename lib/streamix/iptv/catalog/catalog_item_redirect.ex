@@ -19,6 +19,7 @@ defmodule Streamix.Iptv.CatalogItemRedirect do
   alias Streamix.Repo
 
   @max_hops 5
+  @batch_size 1_000
 
   @primary_key {:catalog_item_id, :id, autogenerate: false}
   schema "catalog_item_redirects" do
@@ -33,19 +34,29 @@ defmodule Streamix.Iptv.CatalogItemRedirect do
 
   def record(pairs) when is_list(pairs) do
     now = DateTime.utc_now(:second)
-    pairs = for {from_id, to_id} <- pairs, from_id != to_id, do: {from_id, to_id}
+
+    pairs
+    |> Enum.reject(fn {from_id, to_id} -> from_id == to_id end)
+    |> Enum.chunk_every(@batch_size)
+    |> Enum.each(&record_batch(&1, now))
+  end
+
+  defp record_batch(pairs, now) do
+    rows =
+      for {from_id, to_id} <- pairs,
+          do: %{catalog_item_id: from_id, successor_id: to_id, inserted_at: now}
+
+    replacements =
+      for {from_id, to_id} <- pairs, do: %{catalog_item_id: from_id, successor_id: to_id}
 
     {:ok, _} =
       Repo.transact(fn ->
-        for {from_id, to_id} <- pairs do
-          from(redirect in __MODULE__, where: redirect.successor_id == ^from_id)
-          |> Repo.update_all(set: [successor_id: to_id])
-        end
-
-        rows =
-          for {from_id, to_id} <- pairs do
-            %{catalog_item_id: from_id, successor_id: to_id, inserted_at: now}
-          end
+        from(redirect in __MODULE__,
+          join: replaced in values(replacements, %{catalog_item_id: :id, successor_id: :id}),
+          on: redirect.successor_id == replaced.catalog_item_id,
+          update: [set: [successor_id: replaced.successor_id]]
+        )
+        |> Repo.update_all([])
 
         Repo.insert_all(__MODULE__, rows,
           on_conflict: {:replace, [:successor_id, :inserted_at]},
@@ -54,8 +65,6 @@ defmodule Streamix.Iptv.CatalogItemRedirect do
 
         {:ok, length(rows)}
       end)
-
-    :ok
   end
 
   @doc """
