@@ -324,7 +324,9 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
   matched almost nothing. The release date a panel sends, or the year in the name, now fills the release year, a panel
   rating of 0 no longer erases the TMDB one, and the nightly picture backfill reaches titles it never got to.
 - Titles read "Yellowstone" and "River" instead of "Yellowstone 2018" and "River - 2021", and the player names the
-  episode instead of showing "TMDB ID: 73586".
+  episode instead of showing "TMDB ID: 73586". The browser tab and the player bar follow the same rule.
+- Episodes no longer all last "21min": a panel that reports one constant duration for a whole series is ignored and the
+  TMDB runtime is shown.
 - The red "Provedor IPTV indisponível" banner only appears when an IPTV provider is down, not when another source is.
 - The sample nginx proxy starts even when one of its image hosts no longer resolves; a dead domain used to keep every
   proxied poster offline after a reboot.
