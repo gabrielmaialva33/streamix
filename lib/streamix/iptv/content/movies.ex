@@ -22,6 +22,7 @@ defmodule Streamix.Iptv.Movies do
   alias Streamix.Iptv.Content.EnrichmentFields
   alias Streamix.Iptv.Content.Movies.{Enrichment, Queries}
   alias Streamix.Iptv.Content.SourceEquivalence
+  alias Streamix.Iptv.Content.TmdbSearch
   alias Streamix.Iptv.Content.VariantCards
   alias Streamix.Iptv.Content.VisibleCardSnapshot
   alias Streamix.Repo
@@ -682,7 +683,7 @@ defmodule Streamix.Iptv.Movies do
     cond do
       not EnrichmentFields.blank?(:tmdb_id, movie.tmdb_id) -> movie.tmdb_id
       not is_nil(xtream_attrs[:tmdb_id]) -> xtream_attrs[:tmdb_id]
-      :tmdb in sources -> Enrichment.resolve_movie_tmdb_id(movie)
+      :tmdb in sources -> TmdbSearch.find(movie)
       true -> nil
     end
   end

@@ -55,23 +55,6 @@ defmodule Streamix.Iptv.Content.Movies.Enrichment do
 
   def fetch_xtream_attrs(%Movie{}), do: %{}
 
-  def resolve_movie_tmdb_id(%Movie{} = movie) do
-    title = movie.title || movie.name
-
-    if is_binary(title) and title != "" do
-      with {:ok, %{"results" => results}} when is_list(results) <-
-             TmdbClient.search_movie(title, year: movie.year, profile: tmdb_profile(movie)),
-           %{"id" => id} <-
-             Enum.find(results, &year_matches?(&1["release_date"], movie.year)) do
-        to_string(id)
-      else
-        _ -> nil
-      end
-    else
-      nil
-    end
-  end
-
   def maybe_fetch_from_tmdb(movie, xtream_attrs, tmdb_id)
       when is_binary(tmdb_id) and tmdb_id != "" do
     if needs_tmdb_enrichment?(movie, xtream_attrs) do
@@ -170,19 +153,6 @@ defmodule Streamix.Iptv.Content.Movies.Enrichment do
     do: :gindex
 
   defp tmdb_profile(_movie), do: :default
-
-  defp year_matches?(_release_date, nil), do: true
-  defp year_matches?(nil, _year), do: false
-  defp year_matches?("", _year), do: false
-
-  defp year_matches?(release_date, year) when is_binary(release_date) and is_integer(year) do
-    case Integer.parse(release_date) do
-      {result_year, _} -> abs(result_year - year) <= 1
-      :error -> false
-    end
-  end
-
-  defp year_matches?(_, _), do: false
 
   # A missing title or year counts too: a Drive row has a synopsis from the
   # matcher but no title, so it was shown by its file name ("007 (1969) - 007

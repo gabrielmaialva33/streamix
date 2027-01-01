@@ -9,6 +9,7 @@ defmodule Streamix.Iptv.Content.SeriesOps.Enrichment do
     TmdbClient
   }
 
+  alias Streamix.Iptv.Content.TmdbSearch
   alias Streamix.Repo
 
   @detail_preloads [:assets, :genres, credits: :person]
@@ -17,7 +18,7 @@ defmodule Streamix.Iptv.Content.SeriesOps.Enrichment do
   def fetch_info(%Series{} = series) do
     series = Repo.preload(series, @detail_preloads)
     profile = tmdb_profile(series)
-    tmdb_id = series.tmdb_id || resolve_series_tmdb_id(series, profile)
+    tmdb_id = series.tmdb_id || TmdbSearch.find(series)
 
     if needs_tmdb_enrichment?(series) and is_binary(tmdb_id) and tmdb_id != "" do
       case TmdbClient.get_series(tmdb_id, profile: profile) do
@@ -91,36 +92,6 @@ defmodule Streamix.Iptv.Content.SeriesOps.Enrichment do
     do: :gindex
 
   defp tmdb_profile(_series), do: :default
-
-  defp resolve_series_tmdb_id(%Series{} = series, profile) do
-    title = series.title || series.name
-
-    if is_binary(title) and title != "" do
-      with {:ok, %{"results" => results}} when is_list(results) <-
-             TmdbClient.search_series(title, year: series.year, profile: profile),
-           %{"id" => id} <-
-             Enum.find(results, &year_matches?(&1["first_air_date"], series.year)) do
-        to_string(id)
-      else
-        _ -> nil
-      end
-    else
-      nil
-    end
-  end
-
-  defp year_matches?(_air_date, nil), do: true
-  defp year_matches?(nil, _year), do: false
-  defp year_matches?("", _year), do: false
-
-  defp year_matches?(air_date, year) when is_binary(air_date) and is_integer(year) do
-    case Integer.parse(air_date) do
-      {result_year, _} -> abs(result_year - year) <= 1
-      :error -> false
-    end
-  end
-
-  defp year_matches?(_, _), do: false
 
   defp maybe_put_tmdb_id(attrs, existing, resolved)
        when is_nil(existing) or existing == "",
