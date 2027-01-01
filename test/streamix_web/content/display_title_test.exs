@@ -62,6 +62,32 @@ defmodule StreamixWeb.Content.DisplayTitleTest do
     assert DisplayTitle.episode("Dawson's Creek - S01E01 - ") == "Dawson's Creek - S01E01"
   end
 
+  test "a title loses its release year and keeps any other number" do
+    assert DisplayTitle.title(%{name: "Yellowstone 2018", year: 2018}) == "Yellowstone"
+    assert DisplayTitle.title(%{name: "FBI [L] 2018", year: 2018}) == "FBI"
+    assert DisplayTitle.title(%{name: "Blade Runner 2049", year: 2017}) == "Blade Runner 2049"
+    assert DisplayTitle.title(%{name: "Yellowstone 2018", year: nil}) == "Yellowstone 2018"
+    assert DisplayTitle.title(%{name: "2012", year: 2012}) == "2012"
+
+    assert DisplayTitle.clean("River - 2021") == "River"
+    assert DisplayTitle.clean("Duna 4K [HDR] - 2021") == "Duna"
+    assert DisplayTitle.clean("Wonder Woman 1984 - 2020") == "Wonder Woman 1984"
+  end
+
+  test "an episode is called by its name, or by its number without one" do
+    code_only = "Yellowstone 2018 - S01E0001 - TMDB ID: 73586"
+
+    assert DisplayTitle.episode_title(%{title: code_only, episode_num: 1}) == "Episódio 1"
+
+    assert DisplayTitle.episode_title(%{title: code_only, tmdb_title: "Daybreak", episode_num: 1}) ==
+             "Daybreak"
+
+    assert DisplayTitle.episode_title(%{title: "S02E10 - O Retorno", episode_num: 10}) ==
+             "O Retorno"
+
+    assert DisplayTitle.episode_title(%{title: nil, name: nil}) == "Episódio ?"
+  end
+
   test "channel names lose the provider's number and emoji" do
     assert DisplayTitle.channel("(01) ⏰ 13:45 • Fenerbahçe x Slavia Praha") ==
              "13:45 • Fenerbahçe x Slavia Praha"

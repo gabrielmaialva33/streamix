@@ -304,11 +304,8 @@ defmodule StreamixWeb.PlayerHelpers do
   def content_title(content, "gindex"), do: DisplayTitle.title(content)
   def content_title(content, "torrent"), do: DisplayTitle.title(content)
 
-  def content_title(content, "episode"),
-    do: DisplayTitle.episode(content.title || "Episódio #{content.episode_num || ""}")
-
-  def content_title(content, "gindex_episode"),
-    do: DisplayTitle.episode(content.title || "Episódio #{content.episode_num || ""}")
+  def content_title(content, "episode"), do: DisplayTitle.episode_title(content)
+  def content_title(content, "gindex_episode"), do: DisplayTitle.episode_title(content)
 
   def content_title(content, _), do: content.name
 
@@ -488,10 +485,10 @@ defmodule StreamixWeb.PlayerHelpers do
   defp build_next_episode_payload(next, type, provider, user_id) do
     %{
       id: next.id,
-      title: next.title || "Episódio #{next.episode_num}",
+      title: DisplayTitle.episode_title(next),
       episode_num: next.episode_num,
       season_num: next.season.season_number,
-      series_name: next.season.series.name,
+      series_name: DisplayTitle.title(next.season.series),
       cover: ImageProxy.proxy(next.cover || next.still_path),
       stream_url: next_episode_stream_url(type, next, provider, user_id),
       type: type

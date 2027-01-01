@@ -27,18 +27,23 @@ defmodule StreamixWeb.Content.DisplayTitle do
   # is the release's, as with trailing noise.
   @bracketed_release ~r/\s*[\[(](?:hybrid|hdr|4k|uhd|fhd|hd|\d{3,4}p|web-?dl|webrip|bluray|remux)[\])]\s*/iu
 
-  @year_suffix ~r/\s*\((?:19|20)\d{2}\)\s*$/u
+  @year_suffix ~r/(?:\s*\((?:19|20)\d{2}\)|\s+[-–]\s+(?:19|20)\d{2})\s*$/u
   @bare_year_suffix ~r/\s+(?:19|20)\d{2}$/u
   @year_then_noise ~r/^(.+?)\s*\((?:19|20)\d{2}\)\s+(\S+)/u
   @episode_prefix ~r/^(?:.+?\s[-–]\s)?s\d{1,2}\s?e\d{1,4}\s[-–]\s+/iu
+  @tmdb_suffix ~r/\s*[-–]?\s*TMDB ID:\s*\d+\s*$/iu
+  @episode_code_only ~r/^(?:.+?\s+)?s\d{1,2}\s?e\d{1,4}$/iu
   @channel_prefix ~r/^\s*\(\d{1,3}\)\s*/u
 
   @doc """
   The clean title of a catalog item (map or struct with `:title`/`:name`) or of
   a raw string. Falls back to the raw text when cleaning would leave nothing.
+
+  An item that knows its release year loses that year from the end of the title
+  ("Yellowstone 2018"); any other number stays ("Blade Runner 2049").
   """
   @spec title(map() | String.t() | nil) :: String.t()
-  def title(%{} = item), do: item |> raw() |> clean()
+  def title(%{} = item), do: item |> raw() |> clean() |> drop_release_year(Map.get(item, :year))
   def title(text), do: clean(text)
 
   @doc "Cleans one raw name."
@@ -61,9 +66,24 @@ defmodule StreamixWeb.Content.DisplayTitle do
   """
   @spec episode(String.t() | nil) :: String.t()
   def episode(text) do
-    cleaned = clean(text)
+    cleaned = text |> drop_tmdb_id() |> clean()
     stripped = cleaned |> String.replace(@episode_prefix, "") |> String.trim()
     if stripped == "", do: cleaned, else: stripped
+  end
+
+  @doc """
+  What to call an episode: TMDB's name for it, else the provider's own, else
+  "Episódio N" when all the provider wrote is the series and a SxxEyy code.
+  """
+  @spec episode_title(map()) :: String.t()
+  def episode_title(%{} = episode) do
+    Enum.find_value([:tmdb_title, :title, :name], &named_episode(Map.get(episode, &1))) ||
+      "Episódio #{Map.get(episode, :episode_num) || Map.get(episode, :num) || "?"}"
+  end
+
+  defp named_episode(text) do
+    name = episode(text)
+    if name != "" and not Regex.match?(@episode_code_only, name), do: name
   end
 
   @doc """
@@ -126,6 +146,21 @@ defmodule StreamixWeb.Content.DisplayTitle do
 
     if cleaned == "", do: String.trim(text), else: cleaned
   end
+
+  defp drop_tmdb_id(nil), do: nil
+  defp drop_tmdb_id(text), do: String.replace(text, @tmdb_suffix, "")
+
+  # Suppliers and TMDB disagree by one on releases around New Year.
+  defp drop_release_year(title, year) when is_integer(year) do
+    with [suffix] <- Regex.run(@bare_year_suffix, title),
+         true <- abs(String.to_integer(String.trim(suffix)) - year) <= 1 do
+      String.replace(title, @bare_year_suffix, "")
+    else
+      _other -> title
+    end
+  end
+
+  defp drop_release_year(title, _year), do: title
 
   defp raw(item), do: Map.get(item, :title) || Map.get(item, :name) || ""
 

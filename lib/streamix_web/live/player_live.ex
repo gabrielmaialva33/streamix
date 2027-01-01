@@ -763,7 +763,7 @@ defmodule StreamixWeb.PlayerLive do
       %{
         id: episode.id,
         number: episode.episode_num,
-        title: DisplayTitle.episode(episode.title || "Episódio #{episode.episode_num}"),
+        title: DisplayTitle.episode_title(episode),
         plot: episode.plot,
         image: episode.still_path || episode.cover,
         path: ~p"/watch/#{type}/#{episode.id}",
