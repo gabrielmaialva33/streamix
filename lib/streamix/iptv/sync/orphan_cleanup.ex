@@ -1,12 +1,20 @@
 defmodule Streamix.Iptv.Sync.OrphanCleanup do
   @moduledoc """
-  Atomically removes provider content that disappeared from an upstream catalog.
+  Removes provider content that disappeared from an upstream catalog.
+
+  Each batch is one transaction, so a content row never outlives its catalog
+  item or the other way around. The whole pass is not: a supplier that reimports
+  its library orphans tens of thousands of rows at once, and deleting them in a
+  single statement runs into the query timeout on every sync, so nothing would
+  ever be removed.
   """
 
   import Ecto.Query, warn: false
 
   alias Streamix.Iptv.CatalogItem
   alias Streamix.Repo
+
+  @batch_size 500
 
   @doc """
   Deletes the provider rows whose upstream stream id is no longer present.
@@ -25,18 +33,19 @@ defmodule Streamix.Iptv.Sync.OrphanCleanup do
     stream_id_field = Keyword.fetch!(opts, :stream_id_field)
     guard_full_delete!(provider_id, schema, current_stream_ids, opts)
 
-    provider_content =
-      schema
-      |> where([content], content.provider_id == ^provider_id)
-      |> excluding_current_ids(stream_id_field, current_stream_ids)
+    current = MapSet.new(current_stream_ids)
 
-    case Repo.transact(fn -> delete_provider_content(provider_content) end) do
-      {:ok, count} ->
-        count
-
-      {:error, reason} ->
-        raise "orphan cleanup transaction failed: #{inspect(reason)}"
-    end
+    # Compared here and not with `NOT IN`: that is a list of tens of thousands
+    # of ids checked against as many rows.
+    schema
+    |> where([content], content.provider_id == ^provider_id)
+    |> select([content], {content.id, field(content, ^stream_id_field), content.catalog_item_id})
+    |> Repo.all()
+    |> Enum.reject(fn {_id, stream_id, _catalog_item_id} ->
+      MapSet.member?(current, stream_id)
+    end)
+    |> Enum.chunk_every(@batch_size)
+    |> Enum.reduce(0, fn batch, deleted -> deleted + delete_batch!(schema, batch) end)
   end
 
   defp guard_full_delete!(provider_id, schema, [], opts) do
@@ -52,24 +61,24 @@ defmodule Streamix.Iptv.Sync.OrphanCleanup do
 
   defp guard_full_delete!(_provider_id, _schema, _current_stream_ids, _opts), do: :ok
 
-  defp excluding_current_ids(query, _stream_id_field, []), do: query
+  defp delete_batch!(schema, batch) do
+    ids = Enum.map(batch, fn {id, _stream_id, _catalog_item_id} -> id end)
 
-  defp excluding_current_ids(query, stream_id_field, current_stream_ids) do
-    where(query, [content], field(content, ^stream_id_field) not in ^current_stream_ids)
-  end
+    catalog_item_ids =
+      for {_id, _stream_id, catalog_item_id} <- batch, catalog_item_id, do: catalog_item_id
 
-  defp delete_provider_content(provider_content) do
-    orphan_catalog_ids =
-      provider_content
-      |> select([content], content.catalog_item_id)
-      |> Repo.all()
-      |> Enum.reject(&is_nil/1)
+    result =
+      Repo.transact(fn ->
+        delete_category_associations(catalog_item_ids)
+        {count, _} = Repo.delete_all(from(content in schema, where: content.id in ^ids))
+        delete_catalog_items(catalog_item_ids)
+        {:ok, count}
+      end)
 
-    delete_category_associations(orphan_catalog_ids)
-    {count, _} = Repo.delete_all(provider_content)
-    delete_catalog_items(orphan_catalog_ids)
-
-    {:ok, count}
+    case result do
+      {:ok, count} -> count
+      {:error, reason} -> raise "orphan cleanup transaction failed: #{inspect(reason)}"
+    end
   end
 
   defp delete_category_associations([]), do: :ok

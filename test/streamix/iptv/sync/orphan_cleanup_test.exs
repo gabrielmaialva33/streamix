@@ -7,7 +7,7 @@ defmodule Streamix.Iptv.Sync.OrphanCleanupTest do
   import Streamix.IptvFixtures
 
   alias Streamix.Iptv.{CatalogItem, Category, Movie, Series}
-  alias Streamix.Iptv.Sync.OrphanCleanup
+  alias Streamix.Iptv.Sync.{ContentUpsert, OrphanCleanup}
   alias Streamix.Repo
 
   test "deletes missing content and its catalog/category rows inside one provider scope" do
@@ -40,6 +40,32 @@ defmodule Streamix.Iptv.Sync.OrphanCleanupTest do
              ),
              :count
            ) == 0
+  end
+
+  test "deletes more rows than fit in one batch" do
+    provider = provider_fixture(user_fixture())
+    now = DateTime.utc_now(:second)
+    ids = ContentUpsert.pre_create_catalog_items(1_201, "movie", provider.id, now)
+
+    rows =
+      for {catalog_item_id, stream_id} <- Enum.with_index(ids, 1) do
+        %{
+          stream_id: stream_id,
+          name: "Movie #{stream_id}",
+          provider_id: provider.id,
+          catalog_item_id: catalog_item_id,
+          inserted_at: now,
+          updated_at: now
+        }
+      end
+
+    Repo.insert_all(Movie, rows)
+
+    assert OrphanCleanup.delete(provider.id, [7], schema: Movie, stream_id_field: :stream_id) ==
+             1_200
+
+    assert [%{stream_id: 7}] = Repo.all(where(Movie, provider_id: ^provider.id))
+    assert Repo.aggregate(where(CatalogItem, provider_id: ^provider.id), :count) == 1
   end
 
   test "refuses an unfiltered delete when the upstream list is empty" do
